@@ -44,6 +44,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private int vehicleIndex=0,trackIndex=0,coins=25000,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
+    private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
     private int flips=0,lastFlipCount=0; private float previousAngle=0f,angleAccum=0f;
     private String currentBiome="Alpine Highlands"; private float timeSinceGhost=0f;
 
@@ -58,9 +59,20 @@ public final class ApexClimbGame extends ApplicationAdapter {
         loadTextures(); initShaders(); audio=new AudioEngine(); audio.create(selectedSpec.vehicleClass,track.biome);
         weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
         Gdx.input.setInputProcessor(new InputAdapter(){
-            @Override public boolean touchDown(int x,int y,int pointer,int button){handleTouch(x,y);updateTouchControls();return true;}
-            @Override public boolean touchDragged(int x,int y,int pointer){updateTouchControls();return true;}
-            @Override public boolean touchUp(int x,int y,int pointer,int button){accelerate=false;brake=false;abilityPressed=false;return true;}
+            @Override public boolean touchDown(int x,int y,int pointer,int button){
+                if(screen==Screen.PLAYING){
+                    float nx=x/(float)Gdx.graphics.getWidth();
+                    float ny=1f-y/(float)Gdx.graphics.getHeight();
+                    if(ny>0.78f && nx>0.82f){screen=Screen.PAUSED;releaseTouchControls();return true;}
+                    if(ny>0.78f && nx<0.15f){replayMode=!replayMode;return true;}
+                    setTouchControl(pointer,x,y);
+                } else {
+                    handleTouch(x,y);
+                }
+                return true;
+            }
+            @Override public boolean touchDragged(int x,int y,int pointer){setTouchControl(pointer,x,y);return true;}
+            @Override public boolean touchUp(int x,int y,int pointer,int button){releaseTouchControl(pointer);return true;}
             @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)screen=Screen.PAUSED;else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
             @Override public boolean keyUp(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;return true;}
         });
@@ -143,23 +155,31 @@ public final class ApexClimbGame extends ApplicationAdapter {
         else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
     }
 
-    private void updateTouchControls(){
-        if(screen!=Screen.PLAYING || !Gdx.input.isTouched()){
-            accelerate=false;brake=false;abilityPressed=false;return;
-        }
-        float nx=Gdx.input.getX()/(float)Gdx.graphics.getWidth();
-        float ny=(Gdx.graphics.getHeight()-Gdx.input.getY())/(float)Gdx.graphics.getHeight();
-        boolean lower=ny<0.22f;
-        brake=lower && nx>=0.02f && nx<0.30f;
-        abilityPressed=lower && nx>=0.36f && nx<0.66f;
-        accelerate=lower && nx>=0.70f && nx<=0.99f;
+    private void setTouchControl(int pointer,int x,int y){
+        if(screen!=Screen.PLAYING){return;}
+        float nx=x/(float)Gdx.graphics.getWidth();
+        float ny=1f-y/(float)Gdx.graphics.getHeight();
+        // Keep button hit areas slightly larger than the visible buttons for reliable touch input.
+        if(ny>0.30f){return;}
+        if(nx<0.34f){brakePointer=pointer;brake=true;}
+        else if(nx<0.67f){abilityPointer=pointer;abilityPressed=true;}
+        else {throttlePointer=pointer;accelerate=true;}
+    }
+    private void releaseTouchControl(int pointer){
+        if(pointer==throttlePointer){throttlePointer=-1;accelerate=false;}
+        if(pointer==brakePointer){brakePointer=-1;brake=false;}
+        if(pointer==abilityPointer){abilityPointer=-1;abilityPressed=false;}
+    }
+    private void releaseTouchControls(){
+        throttlePointer=-1;brakePointer=-1;abilityPointer=-1;
+        accelerate=false;brake=false;abilityPressed=false;
     }
 
     private void startRun(){screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;previousGhost.clear();previousGhost.addAll(ghostFrames);ghostFrames.clear();replayFrames.clear();lastX=0f;timeSinceGhost=0f;buildWorld();}
     private void crash(){if(screen!=Screen.PLAYING)return;screen=Screen.CRASHED;crashTimer=0;coins+=Math.max(0,(int)(vehicle.chassis.getPosition().x*0.25f));prefs.putInteger("coins",coins).flush();audio.play("crate_smash");shake=0.65f;}
 
     @Override public void render(){float raw=Gdx.graphics.getDeltaTime();float dt=Math.min(raw,0.033f);elapsed+=dt;float simDt=dt*bulletTime;
-        if(screen==Screen.PLAYING){updateTouchControls();updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
+        if(screen==Screen.PLAYING){updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
         Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
         updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
@@ -170,11 +190,22 @@ public final class ApexClimbGame extends ApplicationAdapter {
 
     private void updateGame(float dt,float realDt){
         runTime+=realDt;dayCycle+=realDt*0.025f;abilityCooldown=Math.max(0,abilityCooldown-dt);if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
-        float motor=(accelerate?1f:0f)-(brake?0.55f:0f);float torque=vehicle.spec.engineTorque*upgradeEngine*3.2f*(1f+boostTimer*0.8f);
-        for(Joint j:vehicle.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(motor>0?vehicle.spec.topSpeed:motor<0?-vehicle.spec.topSpeed*0.45f:0);w.setMaxMotorTorque(torque);}
-        if(accelerate){
-            Vector2 forward=new Vector2(MathUtils.cos(vehicle.chassis.getAngle()),MathUtils.sin(vehicle.chassis.getAngle()));
-            vehicle.chassis.applyForceToCenter(forward.scl(vehicle.spec.engineTorque*0.70f*upgradeEngine),true);
+        float motor=(accelerate?1f:0f)-(brake?0.55f:0f);
+        float torque=vehicle.spec.engineTorque*upgradeEngine*7.0f*(1f+boostTimer*0.8f);
+        // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
+        for(Joint j:vehicle.joints)if(j instanceof WheelJoint){
+            WheelJoint w=(WheelJoint)j;
+            w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:motor<0?vehicle.spec.topSpeed*0.55f:0f);
+            w.setMaxMotorTorque(torque);
+        }
+        // Independent chassis traction keeps touch throttle responsive even on low-grip terrain.
+        float vx=vehicle.chassis.getLinearVelocity().x;
+        if(accelerate && vx<vehicle.spec.topSpeed*1.35f){
+            float traction=vehicle.spec.engineTorque*2.2f*upgradeEngine;
+            vehicle.chassis.applyForceToCenter(new Vector2(traction,0f),true);
+        }
+        if(brake && vx>0.05f){
+            vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(90f,vx*18f),0f),true);
         }
         if(rival!=null){float rMotor=1f;for(Joint j:rival.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(-rival.spec.topSpeed*0.82f);w.setMaxMotorTorque(rival.spec.engineTorque*2.6f);}}
         boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,new Vector2(camera.position.x,camera.position.y));
