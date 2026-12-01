@@ -227,10 +227,36 @@ public final class ApexClimbGame extends ApplicationAdapter {
             terrainPoints.add(new Vector2(x+i*1.7f,base));
         }
         BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;
-        terrainBody=world.createBody(bd);ChainShape chain=new ChainShape();
-        Vector2[] verts=terrainPoints.toArray(new Vector2[0]);chain.createChain(verts);
+        terrainBody=world.createBody(bd);
+        List<Vector2> segment=new ArrayList<>();
+        for(Vector2 point:terrainPoints){
+            if(isTerrainGapAt(point.x)){
+                addTerrainSegment(segment);
+                segment.clear();
+            }else{
+                segment.add(point);
+            }
+        }
+        addTerrainSegment(segment);
+        terrainBody.setUserData("terrain");
+    }
+    private void addTerrainSegment(List<Vector2> points){
+        if(points.size()<2)return;
+        ChainShape chain=new ChainShape();
+        chain.createChain(points.toArray(new Vector2[0]));
         FixtureDef fd=new FixtureDef();fd.shape=chain;fd.friction=track.friction;fd.restitution=0.05f;
-        terrainBody.createFixture(fd);chain.dispose();terrainBody.setUserData("terrain");
+        terrainBody.createFixture(fd);
+        chain.dispose();
+    }
+    private boolean isTerrainGapAt(float x){
+        for(int i=0;i<track.hazards.size();i++){
+            String name=track.hazards.get(i).toLowerCase();
+            if(!(name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge")))continue;
+            float hazardX=45f+i*108f;
+            float halfWidth=name.contains("broken bridge")?3.7f:(name.contains("crevasse")?3.1f:2.5f);
+            if(Math.abs(x-hazardX)<=halfWidth)return true;
+        }
+        return false;
     }
 
     private void createHazard(){BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(vehicle.chassis.getPosition().x-15f,vehicle.chassis.getPosition().y+2.5f);d.bullet=true;d.linearDamping=0.08f;hazardBody=world.createBody(d);CircleShape s=new CircleShape();s.setRadius(1.35f);FixtureDef f=new FixtureDef();f.shape=s;f.density=5.0f;f.friction=0.95f;f.restitution=0.15f;hazardBody.createFixture(f);s.dispose();hazardBody.setUserData("chaseHazard");props.add(hazardBody);}
@@ -822,11 +848,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
             if(Math.abs(dx)>6f)continue;
             if(name.contains("ice")||name.contains("snow")){
                 if(Math.abs(dx)<4.0f)hazardGripMultiplier=Math.min(hazardGripMultiplier,0.42f);
-            }else if((name.contains("sand")||name.contains("mud")||name.contains("pit"))&&Math.abs(dx)<2.4f&&velocityX>0.5f){
+            }
+            // Apply separate surface effects: "ice gaps" must be slippery AND physically open.
+            if((name.contains("sand")||name.contains("mud")||name.contains("pit"))&&Math.abs(dx)<2.4f&&velocityX>0.5f){
                 hazardGripMultiplier=Math.min(hazardGripMultiplier,0.62f);
                 vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(92f,velocityX*17f),0f),true);
-            }else if((name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge"))&&Math.abs(dx)<1.6f){
-                vehicle.chassis.applyForceToCenter(new Vector2(0f,-24f),true);
             }
             if(name.contains("wind")||name.contains("current")||name.contains("shear")||name.contains("jet")){
                 float direction=MathUtils.sin(runTime*1.7f+hazard.getPosition().x*0.11f);
@@ -1019,7 +1045,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         renderScenery(biomeIndex);
         batch.begin();
         Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];float halfView=camera.viewportWidth*camera.zoom*0.5f;float viewLeft=camera.position.x-halfView-2.5f;float viewRight=camera.position.x+halfView+3.5f;int start=Math.max(0,MathUtils.floor((viewLeft+24f)/1.7f));int end=Math.min(terrainPoints.size()-1,MathUtils.ceil((viewRight+24f)/1.7f));
-        for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
+        for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);if(isTerrainGapAt((a.x+b.x)*0.5f))continue;float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
         for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||"collectedBoost".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<viewLeft||p.getPosition().x>viewRight)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){renderTrackHazard(batch,p,((String)kind).substring(7));}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
         for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>viewLeft&&coin.getPosition().x<viewRight){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
@@ -1035,7 +1061,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.end();batch.setShader(null);
         shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);
          shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));
-         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}
+         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);if(!isTerrainGapAt((a.x+b.x)*0.5f))shapes.line(a.x,a.y,b.x,b.y);}
          if(camera.position.x+camera.viewportWidth*camera.zoom*0.65f>388f){
              float finishY=getTerrainHeight(400f);
              shapes.setColor(new Color(0.10f,0.88f,1f,0.92f));
