@@ -44,39 +44,12 @@ jobs:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.apexclimbpro.game
-            adb shell monkey -p com.apexclimbpro.game 1
-            sleep 12
-            if ! adb shell pidof -s com.apexclimbpro.game >/dev/null; then
-              adb logcat -d -s AndroidRuntime:E
-              echo "ApexClimbPro failed to stay alive after launch"
-              exit 1
-            fi
-            adb shell input tap 960 540
-            sleep 1
-            adb shell input swipe 1700 920 1700 920 5000
-            sleep 2
-            if ! adb shell pidof -s com.apexclimbpro.game >/dev/null; then
-              adb logcat -d -s AndroidRuntime:E
-              echo "ApexClimbPro process exited during the driving smoke test"
-              exit 1
-            fi
-            adb logcat -d -s AndroidRuntime:E > apexclimb-runtime.log
-            if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed" apexclimb-runtime.log; then
-              cat apexclimb-runtime.log
-              exit 1
-            fi
-            adb shell screencap -p /sdcard/apexclimb-smoke.png
-            adb pull /sdcard/apexclimb-smoke.png apexclimb-smoke.png
-            test -s apexclimb-smoke.png
+          script: bash scripts/android_smoke_test.sh
       - name: Upload emulator smoke evidence
         uses: actions/upload-artifact@v4
         with:
