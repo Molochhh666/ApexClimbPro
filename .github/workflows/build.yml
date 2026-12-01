@@ -55,14 +55,23 @@ jobs:
               echo "ApexClimbPro process exited during the driving smoke test"
               exit 1
             fi
-            adb logcat -d -s AndroidRuntime:E > /tmp/apexclimb-runtime.log
-            if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed" /tmp/apexclimb-runtime.log; then
-              cat /tmp/apexclimb-runtime.log
+            adb logcat -d -s AndroidRuntime:E > apexclimb-runtime.log
+            if grep -E "FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed" apexclimb-runtime.log; then
+              cat apexclimb-runtime.log
               exit 1
             fi
             adb shell screencap -p /sdcard/apexclimb-smoke.png
             adb pull /sdcard/apexclimb-smoke.png apexclimb-smoke.png
             test -s apexclimb-smoke.png
+      - name: Upload emulator smoke evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApexClimbPro-emulator-smoke-evidence
+          path: |
+            apexclimb-smoke.png
+            apexclimb-runtime.log
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
