@@ -114,6 +114,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(!vignetteShader.isCompiled())Gdx.app.error("Apex","Vignette shader compile: "+vignetteShader.getLog());
     }
 
+    private boolean isPlayerVehicleBody(Body body){
+        if(vehicle==null||body==null)return false;
+        return body==vehicle.chassis||body==vehicle.torso||body==vehicle.head||vehicle.wheels.contains(body);
+    }
+
     private void buildWorld(){
         loadBiomeBackground((track.id-1)/7);
         audio.create(selectedSpec.vehicleClass,track.biome);
@@ -127,9 +132,36 @@ public final class ApexClimbGame extends ApplicationAdapter {
                     if("wheel".equals(a))addWheelGroundContact(bodyA);
                     if("wheel".equals(b))addWheelGroundContact(bodyB);
                 }
-                if("coin".equals(a)||"coin".equals(b)){Body coin="coin".equals(a)?bodyA:bodyB;if(!"collectedCoin".equals(coin.getUserData())){coin.setUserData("collectedCoin");pendingDeactivate.add(coin);int value=doubleCoins?20:10;coins+=value;runCoins+=value;audio.play("coin_chime");}}
-                if("fuel".equals(a)||"fuel".equals(b)){Body can="fuel".equals(a)?bodyA:bodyB;if(!"collectedFuel".equals(can.getUserData())){can.setUserData("collectedFuel");pendingDeactivate.add(can);fuel=Math.min(100f,fuel+34f);audio.play("coin_chime");}}
-                if("boost".equals(a)||"boost".equals(b)){boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");}if(a instanceof String && ((String)a).startsWith("power_") || b instanceof String && ((String)b).startsWith("power_")){Body power=((String.valueOf(a)).startsWith("power_")?c.getFixtureA().getBody():c.getFixtureB().getBody());String type=String.valueOf(power.getUserData());if(!"collectedPower".equals(type)){if(type.equals("power_magnet"))magnet=true;if(type.equals("power_shield"))shield=true;if(type.equals("power_double"))doubleCoins=true;if(type.equals("power_grip"))superGrip=true;power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");}}}
+                if(("coin".equals(a)&&isPlayerVehicleBody(bodyB))||("coin".equals(b)&&isPlayerVehicleBody(bodyA))){
+                    Body coin="coin".equals(a)?bodyA:bodyB;
+                    if(!"collectedCoin".equals(coin.getUserData())){
+                        coin.setUserData("collectedCoin");pendingDeactivate.add(coin);
+                        int value=doubleCoins?20:10;coins+=value;runCoins+=value;audio.play("coin_chime");
+                    }
+                }
+                if(("fuel".equals(a)&&isPlayerVehicleBody(bodyB))||("fuel".equals(b)&&isPlayerVehicleBody(bodyA))){
+                    Body can="fuel".equals(a)?bodyA:bodyB;
+                    if(!"collectedFuel".equals(can.getUserData())){
+                        can.setUserData("collectedFuel");pendingDeactivate.add(can);
+                        fuel=Math.min(100f,fuel+34f);audio.play("coin_chime");
+                    }
+                }
+                if(("boost".equals(a)&&isPlayerVehicleBody(bodyB))||("boost".equals(b)&&isPlayerVehicleBody(bodyA))){
+                    boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");
+                }
+                boolean playerGetsPower=(a instanceof String&&((String)a).startsWith("power_")&&isPlayerVehicleBody(bodyB))||
+                    (b instanceof String&&((String)b).startsWith("power_")&&isPlayerVehicleBody(bodyA));
+                if(playerGetsPower){
+                    Body power=String.valueOf(a).startsWith("power_")?bodyA:bodyB;
+                    String type=String.valueOf(power.getUserData());
+                    if(!"collectedPower".equals(type)){
+                        if(type.equals("power_magnet"))magnet=true;
+                        if(type.equals("power_shield"))shield=true;
+                        if(type.equals("power_double"))doubleCoins=true;
+                        if(type.equals("power_grip"))superGrip=true;
+                        power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");
+                    }
+                }}
             @Override public void endContact(Contact c){
                 if(!c.getFixtureA().isSensor()&&!c.getFixtureB().isSensor()){
                     Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
