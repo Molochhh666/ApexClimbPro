@@ -509,6 +509,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     @Override public void render(){
         float frameDt=MathUtils.clamp(Gdx.graphics.getDeltaTime(),0f,0.10f);
         elapsed+=frameDt;
+        if(audio!=null)audio.setEnabled(screen==Screen.PLAYING);
         if(screen==Screen.PLAYING){
             physicsAccumulator+=frameDt*Math.max(0.05f,bulletTime);
             int steps=0;
