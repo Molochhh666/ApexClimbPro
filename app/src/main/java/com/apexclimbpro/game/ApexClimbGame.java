@@ -348,8 +348,35 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
     }
 
+    private void selectMode(Mode selected){
+        mode=selected;
+        if(mode==Mode.STUNT&&!track.profile.equals("big-air")){
+            for(int i=0;i<catalog.tracks.size();i++){
+                if(catalog.tracks.get(i).profile.equals("big-air")){
+                    trackIndex=i;track=catalog.tracks.get(i);
+                    loadBiomeBackground((track.id-1)/7);saveProgress();break;
+                }
+            }
+        }
+    }
+    private String getModeStat(){
+        switch(mode){
+            case STUNT:return "SCORE "+(int)stuntScore+"/1200  FLIPS "+flips;
+            case RIVAL:
+                if(rival==null)return "RIVAL RACE";
+                float lead=vehicle.chassis.getPosition().x-rival.chassis.getPosition().x;
+                return (lead>=0f?"LEAD ":"BEHIND ")+Math.round(Math.abs(lead))+" m";
+            case HAZARD:
+                return hazardBody==null?"CHASE":("GAP "+Math.round(vehicle.chassis.getPosition().x-hazardBody.getPosition().x)+" m");
+            case GHOST:
+                float record=prefs.getFloat("ghost_time_"+track.id,Float.MAX_VALUE);
+                return record==Float.MAX_VALUE?"FIRST RECORD":"PB "+String.format("%.1f",record)+" s";
+            default:return "BEST "+(int)bestDistance+" m";
+        }
+    }
+
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
-        if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);loadBiomeBackground((track.id-1)/7);saveProgress();}}}
+        if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));selectMode(Mode.values()[m]);}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);loadBiomeBackground((track.id-1)/7);saveProgress();}}}
         else if(screen==Screen.GARAGE){
             if(nx<0.18f){selectVehicle(vehicleIndex-1);}
             else if(nx>0.82f){selectVehicle(vehicleIndex+1);}
@@ -587,7 +614,6 @@ public final class ApexClimbGame extends ApplicationAdapter {
             hazardBody.applyForceToCenter(chaseForce,true);
             if(gap<2.45f){crash("CAUGHT BY THE CHASER");return;}
         }
-        if(mode==Mode.STUNT)stuntScore+=Math.max(0,speed-4f)*dt*2.2f;
         if(mode==Mode.GHOST){timeSinceGhost+=realDt;if(timeSinceGhost>0.08f){ghostFrames.add(new Vector3(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,vehicle.chassis.getAngle()));timeSinceGhost=0;}}
         replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
         applyTrackHazardEffects();
@@ -955,6 +981,10 @@ public final class ApexClimbGame extends ApplicationAdapter {
         shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,82f*s,fuelWidth,6f*s);
         shapes.setColor(fuel>35f?new Color(0.22f,0.88f,0.46f,1f):new Color(1f,0.28f,0.18f,1f));
         shapes.rect(w*0.39f,82f*s,fuelWidth*(fuel/100f),6f*s);
+        if(mode==Mode.STUNT){
+            shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,70f*s,fuelWidth,5f*s);
+            shapes.setColor(new Color(1f,0.66f,0.18f,1f));shapes.rect(w*0.39f,70f*s,fuelWidth*MathUtils.clamp(stuntScore/1200f,0f,1f),5f*s);
+        }
         shapes.end();
 
         batch.setShader(null);batch.setProjectionMatrix(ui);batch.begin();
@@ -968,8 +998,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.draw(batch,"DIST "+(int)getRunDistance()+" m",w*0.035f,h-62f*s);
          font.draw(batch,getModeName(),w*0.49f,h-62f*s);
         font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
-        if(flips>0)font.draw(batch,"FLIPS x"+flips,w*0.49f,h-62f*s);
-        if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.68f,h-62f*s);
+        font.draw(batch,getModeStat(),w*0.68f,h-62f*s);
+        if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.86f,h-62f*s);
         font.getData().setScale(0.72f*s);font.setColor(new Color(0.70f,0.88f,0.96f,1f));
         font.draw(batch,"FUEL "+(int)fuel+"%",w*0.39f,98f*s);
         font.getData().setScale(1.02f*s);font.setColor(Color.WHITE);
