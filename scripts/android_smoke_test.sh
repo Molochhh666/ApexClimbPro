@@ -26,13 +26,37 @@ if ! adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
   exit 1
 fi
 
-# The menu's center hit area starts the selected run; this checks world creation too.
-adb shell input tap 960 540
-sleep 6
+# Resolve the active display size and normalize it to the game's landscape layout.
+DISPLAY_SIZE="$(adb shell wm size | awk -F': ' '/Override size/ {size=$2} /Physical size/ && size=="" {size=$2} END {print size}' | tr -d '\r')"
+if [[ ! "$DISPLAY_SIZE" =~ ^[0-9]+x[0-9]+$ ]]; then
+  echo "Could not determine emulator display size: $DISPLAY_SIZE" >&2
+  exit 1
+fi
+WIDTH="${DISPLAY_SIZE%x*}"
+HEIGHT="${DISPLAY_SIZE#*x}"
+if (( WIDTH < HEIGHT )); then
+  TMP="$WIDTH"
+  WIDTH="$HEIGHT"
+  HEIGHT="$TMP"
+fi
+
+# The centre of the menu's start hit area launches the selected run.
+adb shell input tap "$((WIDTH / 2))" "$((HEIGHT / 2))"
+sleep 2
+
+# Hold throttle, then brake. This exercises touch controls and live Box2D updates.
+SCALE="$(awk -v h="$HEIGHT" 'BEGIN {s=h/720; if(s<0.85)s=0.85; printf "%.4f",s}')"
+CONTROL_Y_FROM_BOTTOM="$(awk -v s="$SCALE" 'BEGIN {printf "%d",51*s}')"
+CONTROL_Y="$((HEIGHT - CONTROL_Y_FROM_BOTTOM))"
+THROTTLE_X="$(awk -v w="$WIDTH" 'BEGIN {printf "%d",w*0.865}')"
+BRAKE_X="$(awk -v w="$WIDTH" 'BEGIN {printf "%d",w*0.135}')"
+adb shell input swipe "$THROTTLE_X" "$CONTROL_Y" "$THROTTLE_X" "$CONTROL_Y" 3500
+adb shell input swipe "$BRAKE_X" "$CONTROL_Y" "$BRAKE_X" "$CONTROL_Y" 800
+sleep 2
 
 if ! adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
   adb logcat -d -v time -s AndroidRuntime:E
-  echo "ApexClimbPro exited after starting gameplay" >&2
+  echo "ApexClimbPro exited during pedal-control gameplay" >&2
   exit 1
 fi
 
@@ -45,4 +69,4 @@ fi
 adb shell screencap -p "$SCREENSHOT"
 adb pull "$SCREENSHOT" apexclimb-smoke.png
 test -s apexclimb-smoke.png
-echo "ApexClimbPro launch and gameplay smoke test passed."
+echo "ApexClimbPro launch, throttle, brake and gameplay smoke test passed."

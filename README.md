@@ -6,9 +6,9 @@ A landscape Android physics-driving game built with LibGDX 1.12.1, Box2D and Box
 
 - **30 vehicles** across six vehicle classes. Three are available at the start; the rest can be unlocked with earned coins.
 - **70 track records across 10 biomes**, with seven elevation profiles, biome lighting, weather, per-track obstacle density, coin density, hazard lists, boost pads and hinged bridges.
-- Box2D chassis and wheel-joint suspension with fixed 60 Hz simulation, airborne pitch control, braking, stunt/flip scoring and combo rewards.
+- Box2D chassis and wheel-joint suspension with fixed 60 Hz simulation, airborne pitch control, braking, terrain-relative clean/perfect landing grades, stunt/flip scoring and combo rewards.
 - Five play modes: Endless Adventure, Ghost Trial, AI Rival Race, Hazard Escape and Stunt Arena. Each mode has a distinct completion or failure condition.
-- Fuel consumption and pickups, collectible coins and power-ups, destructible crates/glass, rocks and track hazards that can affect vehicle physics.
+- Fuel consumption and pickups, collectible coins and power-ups, destructible crates/glass, rocks, approach-triggered falling debris and biome hazards that affect grip, momentum or vehicle motion.
 - Garage progression with vehicle unlocks, per-vehicle engine/suspension/tyre/ability/roll-cage upgrades and per-car tuning. Garage progress, currency and best distance are stored on device.
 - Ghost Trial stores a best run locally for later comparisons. A rotating offline daily contract tracks distance, collected coins or flips and awards a one-time coin bonus when completed. Vehicle preview, telemetry HUD, engine audio, weather particles, parallax backgrounds and biome scenery are included.
 
@@ -28,7 +28,7 @@ gradle assembleDebug
 python3 scripts/validate_assets.py --apk app/build/outputs/apk/debug/app-debug.apk
 ```
 
-GitHub Actions runs these validation steps on pushes to `main` / `master`, pull requests and manual dispatch. It uploads the installable debug APK as the `ApexClimbPro-app-debug` artifact. The package check verifies that game data, runtime art/audio/shaders and ARM64/ARMv7 LibGDX + Box2D native libraries are actually inside the APK.
+GitHub Actions validates track/vehicle data and hazard interaction coverage, builds the installable debug APK, and verifies that game data, runtime art/audio/shaders and ARM64/ARMv7/x86_64 LibGDX + Box2D native libraries are inside the APK. Its emulator smoke test launches a run, holds the throttle and brake controls, checks for runtime crashes, and uploads a gameplay screenshot and runtime log.
 
 ## Development status
 

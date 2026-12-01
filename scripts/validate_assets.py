@@ -11,6 +11,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
 SUPPORTED_PROFILES = {"rolling", "climbing", "stepped", "big-air", "technical", "downhill", "mixed"}
+# Every declared biome hazard must map to an interaction branch in ApexClimbGame.
+HAZARD_INTERACTION_MARKERS = (
+    "spike", "rock", "boulder", "drone", "gate", "laser", "cactus", "coral",
+    "cannon", "pine", "log", "root bridge", "wreck", "crater", "fall",
+    "meteor", "rolling snow", "ice", "snow", "sand", "mud", "pit", "gap",
+    "crevasse", "broken bridge", "wind", "current", "shear", "jet", "vent",
+    "geyser", "spore", "steam", "vine", "snare",
+)
+
 
 
 def fail(message: str) -> None:
@@ -38,6 +47,14 @@ def validate_project() -> tuple[int, int, int]:
     biomes = {track.get("biome") for track in tracks}
     if len(biomes) != 10:
         fail(f"Expected 10 biomes, found {len(biomes)}")
+
+    all_hazards = {str(name).strip().lower() for track in tracks for name in track.get("hazards", [])}
+    unsupported_hazards = sorted(
+        name for name in all_hazards
+        if not name or not any(marker in name for marker in HAZARD_INTERACTION_MARKERS)
+    )
+    if unsupported_hazards:
+        fail("Hazards without a known gameplay interaction: " + ", ".join(unsupported_hazards))
 
     for track in tracks:
         if track.get("elevationProfile") not in SUPPORTED_PROFILES:
@@ -110,7 +127,8 @@ def validate_project() -> tuple[int, int, int]:
         require_file(relative)
 
     print(f"[OK] {len(vehicles)} vehicles ({unlocked} unlocked), "
-          f"{len(tracks)} tracks, {len(biomes)} biomes, and {len(required)} runtime assets")
+          f"{len(tracks)} tracks, {len(biomes)} biomes, {len(all_hazards)} interactive hazard types, "
+          f"and {len(required)} runtime assets")
     return len(vehicles), len(tracks), len(required)
 
 
