@@ -46,7 +46,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private enum Screen { MENU, PLAYING, GARAGE, PAUSED, CRASHED } private Screen screen=Screen.MENU;
     private enum Mode { ENDLESS, GHOST, RIVAL, HAZARD, STUNT } private Mode mode=Mode.ENDLESS;
     private int vehicleIndex=0,trackIndex=0,coins=1800,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
-    private float spawnX=1.8f; private boolean rescueUsed=false; private static final int RESCUE_COST=350;
+    private float spawnX=1.8f; private boolean rescueUsed=false; private int lastRunBonus=0; private static final int RESCUE_COST=350;
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
     private int dailyDayKey=0,dailyMissionIndex=0,dailyProgress=0,dailyDistanceCheckpoint=0;
     private boolean dailyRewardClaimed=false;
@@ -642,7 +642,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             "GHOST RECORD SET".equals(reason)||"ESCAPED THE CHASER".equals(reason)||"STUNT MASTER".equals(reason);
         int finishBonus=completed?250:0;
         lastRunCoins=runCoins+distanceBonus+stuntBonus+finishBonus;
-        coins+=distanceBonus+stuntBonus+finishBonus;
+        lastRunBonus=distanceBonus+stuntBonus+finishBonus;coins+=lastRunBonus;
         bestDistance=Math.max(bestDistance,lastRunDistance);
         saveProgress();
         if(mode==Mode.GHOST&&("GHOST RECORD SET".equals(reason)||"GHOST BEATEN".equals(reason)))saveGhostRecord();
@@ -650,7 +650,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private boolean canRescue(){
-        if(rescueUsed||coins<RESCUE_COST||vehicle==null)return false;
+        if(rescueUsed||coins-lastRunBonus<RESCUE_COST||vehicle==null)return false;
         float x=vehicle.chassis.getPosition().x;
         return x<398.2f&&!"STAGE COMPLETE".equals(crashReason)&&!"RACE WON".equals(crashReason)&&
             !"GHOST BEATEN".equals(crashReason)&&!"GHOST RECORD SET".equals(crashReason)&&
@@ -661,7 +661,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void rescueRun(){
         if(!canRescue())return;
         spawnX=MathUtils.clamp(vehicle.chassis.getPosition().x,1.8f,398.0f);
-        coins-=RESCUE_COST;rescueUsed=true;screen=Screen.PLAYING;
+        coins-=lastRunBonus;lastRunBonus=0;coins-=RESCUE_COST;rescueUsed=true;screen=Screen.PLAYING;
         releaseTouchControls();fuel=35f;abilityCharge=0.5f;abilityCooldown=0f;
         shield=true;magnet=false;doubleCoins=false;superGrip=false;superGripTimer=0f;
         airTime=0f;airImpactSpeed=0f;landingTimer=0f;landingFeedback="";combo=1f;comboTimer=0f;
