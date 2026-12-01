@@ -81,7 +81,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
                 if(screen==Screen.PLAYING){
                     float nx=x/(float)Gdx.graphics.getWidth();
                     float ny=1f-y/(float)Gdx.graphics.getHeight();
-                    if(ny>0.78f && nx>0.82f){screen=Screen.PAUSED;releaseTouchControls();return true;}
+                    if(ny>0.78f && nx>0.82f){pauseRun();return true;}
                     if(ny>0.78f && nx<0.15f){replayMode=!replayMode;return true;}
                     setTouchControl(pointer,x,y);
                 } else {
@@ -91,7 +91,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             }
             @Override public boolean touchDragged(int x,int y,int pointer){setTouchControl(pointer,x,y);return true;}
             @Override public boolean touchUp(int x,int y,int pointer,int button){releaseTouchControl(pointer);return true;}
-            @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)screen=Screen.PAUSED;else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
+            @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)pauseRun();else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
             @Override public boolean keyUp(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;return true;}
         });
         buildWorld();
@@ -397,6 +397,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void releaseTouchControls(){
         throttlePointer=-1;brakePointer=-1;abilityPointer=-1;
         accelerate=false;brake=false;abilityPressed=false;
+    }
+    private void pauseRun(){
+        if(screen!=Screen.PLAYING)return;
+        screen=Screen.PAUSED;
+        releaseTouchControls();
     }
 
     private boolean isVehicleUnlocked(VehicleSpec spec){
@@ -961,7 +966,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     @Override public void resize(int width,int height){camera.viewportWidth=width/PPM;camera.viewportHeight=height/PPM;camera.update();}
-    @Override public void pause(){if(screen==Screen.PLAYING)screen=Screen.PAUSED;}
+    @Override public void pause(){pauseRun();}
     @Override public void resume(){}
     @Override public void dispose(){if(world!=null)world.dispose();if(rayHandler!=null)rayHandler.dispose();if(batch!=null)batch.dispose();if(shapes!=null)shapes.dispose();if(font!=null)font.dispose();if(audio!=null)audio.dispose();if(bloomShader!=null)bloomShader.dispose();if(vignetteShader!=null)vignetteShader.dispose();for(Texture t:vehicleTextures)t.dispose();for(Texture t:backgrounds)if(t!=null)t.dispose();if(groundTexture!=null)for(Texture t:groundTexture)t.dispose();if(edgeTexture!=null)for(Texture t:edgeTexture)t.dispose();for(Texture t:new Texture[]{tire,spring,helmet,driverSuit,glow,coinGlow,boostGlow,smoke,spark,crateTexture,glassTexture,boulderTexture,coinTexture,exhaustTexture})if(t!=null)t.dispose();}
 }
