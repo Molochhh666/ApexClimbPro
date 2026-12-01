@@ -48,7 +48,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
     private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f;
     private String crashReason="WIPEOUT";
-    private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f;
+    private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
     private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
     private int flips=0,lastFlipCount=0; private float previousAngle=0f,angleAccum=0f;
@@ -356,6 +356,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
+        physicsAccumulator=0f;bulletTime=1f;
         previousGhost.clear();previousGhost.addAll(ghostFrames);ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
         releaseTouchControls();buildWorld();
     }
@@ -411,12 +412,24 @@ public final class ApexClimbGame extends ApplicationAdapter {
         saveProgress();audio.play("crate_smash");shake=0.65f;
     }
 
-    @Override public void render(){float raw=Gdx.graphics.getDeltaTime();float dt=Math.min(raw,0.033f);elapsed+=dt;float simDt=dt*bulletTime;
-        if(screen==Screen.PLAYING){updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
+    @Override public void render(){
+        float frameDt=MathUtils.clamp(Gdx.graphics.getDeltaTime(),0f,0.10f);
+        elapsed+=frameDt;
+        if(screen==Screen.PLAYING){
+            physicsAccumulator+=frameDt*Math.max(0.05f,bulletTime);
+            int steps=0;
+            while(physicsAccumulator>=STEP&&steps<5&&screen==Screen.PLAYING){
+                float scale=Math.max(0.05f,bulletTime);
+                updateGame(STEP,STEP/scale);
+                physicsAccumulator-=STEP;
+                steps++;
+            }
+            if(steps==5)physicsAccumulator=Math.min(physicsAccumulator,STEP);
+        }else if(screen==Screen.CRASHED){crashTimer+=frameDt;}
         Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
-        updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
-        renderWorld();renderLighting(dt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
+        updateCamera(frameDt);camera.update();batch.setProjectionMatrix(camera.combined);
+        renderWorld();renderLighting(frameDt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
         if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume    |    Left: menu    |    Right: restart");
         if(screen==Screen.CRASHED)renderOverlay(crashReason,"Tap left for menu    |    Tap right to retry");
     }
