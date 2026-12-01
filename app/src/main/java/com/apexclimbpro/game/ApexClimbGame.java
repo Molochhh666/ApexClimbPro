@@ -47,6 +47,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private int vehicleIndex=0,trackIndex=0,coins=1800,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
     private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f,hazardGripMultiplier=1f;
+    private float gravityFlipTimer=0f,superGripTimer=0f,driftTimer=0f;
     private String crashReason="WIPEOUT";
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
@@ -124,6 +125,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         audio.create(selectedSpec.vehicleClass,track.biome);
         if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();}
         props.clear();coinBodies.clear();fuelBodies.clear();pendingDeactivate.clear();wheelGroundContacts.clear();hazardBody=null;
+         gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;superGrip=false;
         world=new World(new Vector2(0,track.gravity),true);world.setContactListener(new ContactListener(){
             @Override public void beginContact(Contact c){
                 Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
@@ -160,7 +162,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
                         if(type.equals("power_magnet"))magnet=true;
                         if(type.equals("power_shield"))shield=true;
                         if(type.equals("power_double"))doubleCoins=true;
-                        if(type.equals("power_grip"))superGrip=true;
+                        if(type.equals("power_grip")){superGrip=true;superGripTimer=4.0f;}
                         power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");
                     }
                 }}
@@ -442,6 +444,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
+        gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;
         previousGhost.clear();
         ghostSpec=selectedSpec;
         if(mode==Mode.GHOST){
@@ -559,7 +562,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void updateGame(float dt,float realDt){
-        runTime+=realDt;dayCycle+=realDt*0.025f;abilityCooldown=Math.max(0,abilityCooldown-dt);if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
+        runTime+=realDt;dayCycle+=realDt*0.025f;
+        abilityCooldown=Math.max(0,abilityCooldown-dt);
+        if(gravityFlipTimer>0f){gravityFlipTimer=Math.max(0f,gravityFlipTimer-dt);if(gravityFlipTimer==0f)world.setGravity(new Vector2(0f,track.gravity));}
+        if(superGripTimer>0f){superGripTimer=Math.max(0f,superGripTimer-dt);if(superGripTimer==0f)superGrip=false;}
+        if(driftTimer>0f)driftTimer=Math.max(0f,driftTimer-dt);
+        if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}
+        if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
         float motor=accelerate?1f:0f;
         float torque=vehicle.spec.engineTorque*upgradeEngine*7.0f*(1f+boostTimer*0.8f);
         // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
@@ -618,7 +627,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
         applyTrackHazardEffects();
         for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())
-            fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
+            fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(driftTimer>0f?0.52f:1f)*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
         float x=vehicle.chassis.getPosition().x;
         if(x-lastX>100f){coins+=10;runCoins+=10;saveProgress();lastX=x;}
         speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
@@ -686,8 +695,59 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
     }
 
-    private void activateAbility(){abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);abilityCharge=0;String a=vehicle.spec.ability.toLowerCase();
-        if(a.contains("grip")||a.contains("anchor")||a.contains("claw")){superGrip=true;boostTimer=2.4f;}else if(a.contains("jump")||a.contains("hop")||a.contains("leap")||a.contains("kick")){vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,vehicle.spec.engineTorque*0.18f),vehicle.chassis.getWorldCenter(),true);}else if(a.contains("cannon")||a.contains("blast")||a.contains("recoil")){vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.22f,2.5f),vehicle.chassis.getWorldCenter(),true);}else{boostTimer=2.6f;vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.10f,0.45f),vehicle.chassis.getWorldCenter(),true);}audio.play("turbo_hiss");}
+    private void activateAbility(){
+        abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);
+        abilityCharge=0f;
+        String ability=vehicle.spec.ability.toLowerCase();
+        Vector2 center=vehicle.chassis.getWorldCenter();
+
+        if(ability.contains("gravity")){
+            gravityFlipTimer=1.8f;
+            world.setGravity(new Vector2(0f,-track.gravity*0.72f));
+            boostTimer=0.7f;
+        }else if(ability.contains("shockwave")||ability.contains("horn")){
+            for(Body prop:props){
+                Object kind=prop.getUserData();
+                float distance2=prop.getPosition().dst2(center);
+                if(distance2>25f||!prop.isActive())continue;
+                if("crate".equals(kind)||"glass".equals(kind)||"boulder".equals(kind)){
+                    Vector2 direction=prop.getWorldCenter().cpy().sub(center);
+                    if(direction.len2()>0.001f)prop.applyLinearImpulse(direction.nor().scl(3.6f),prop.getWorldCenter(),true);
+                    if(distance2<5.0f&&("crate".equals(kind)||"glass".equals(kind))){
+                        prop.setUserData("broken");pendingDeactivate.add(prop);
+                    }
+                }
+            }
+            vehicle.chassis.applyLinearImpulse(new Vector2(3.0f,0.65f),center,true);
+            audio.play("crate_smash");
+        }else if(ability.contains("drift")){
+            driftTimer=2.25f;boostTimer=0.55f;
+            vehicle.chassis.applyTorque(-vehicle.spec.engineTorque*1.15f,true);
+        }else if(ability.contains("wheelie")){
+            vehicle.chassis.applyTorque(vehicle.spec.engineTorque*1.85f,true);
+            boostTimer=1.1f;
+        }else if(ability.contains("bed slam")){
+            vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,-3.4f),center,true);
+            vehicle.chassis.applyTorque(-vehicle.spec.engineTorque*0.65f,true);
+        }else if(ability.contains("load shift")){
+            vehicle.chassis.applyTorque(vehicle.spec.engineTorque*1.35f,true);
+            boostTimer=0.7f;
+        }else if(ability.contains("cargo pop")){
+            vehicle.chassis.applyLinearImpulse(new Vector2(1.4f,vehicle.spec.engineTorque*0.12f),center,true);
+        }else if(ability.contains("grip")||ability.contains("anchor")||ability.contains("claw")||ability.contains("powder")){
+            superGrip=true;superGripTimer=2.8f;boostTimer=1.0f;
+        }else if(ability.contains("jump")||ability.contains("hop")||ability.contains("leap")||ability.contains("kick")){
+            vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,vehicle.spec.engineTorque*0.18f),center,true);
+        }else if(ability.contains("cannon")||ability.contains("recoil")){
+            vehicle.chassis.applyLinearImpulse(new Vector2(-vehicle.spec.engineTorque*0.08f,2.7f),center,true);
+        }else if(ability.contains("blast")){
+            vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.18f,2.2f),center,true);
+        }else{
+            boostTimer=2.6f;
+            vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.10f,0.45f),center,true);
+        }
+        if(!ability.contains("shockwave")&&!ability.contains("horn"))audio.play("turbo_hiss");
+    }
 
     private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,0.84f+Math.min(0.12f,speed*0.006f),dt*1.8f);float cameraRoll=-vehicle.chassis.getAngle()*0.045f;camera.up.set(-MathUtils.sin(cameraRoll),MathUtils.cos(cameraRoll),0f);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
 
