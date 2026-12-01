@@ -520,7 +520,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void activateAbility(){abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);abilityCharge=0;String a=vehicle.spec.ability.toLowerCase();
         if(a.contains("grip")||a.contains("anchor")||a.contains("claw")){superGrip=true;boostTimer=2.4f;}else if(a.contains("jump")||a.contains("hop")||a.contains("leap")||a.contains("kick")){vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,vehicle.spec.engineTorque*0.18f),vehicle.chassis.getWorldCenter(),true);}else if(a.contains("cannon")||a.contains("blast")||a.contains("recoil")){vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.22f,2.5f),vehicle.chassis.getWorldCenter(),true);}else{boostTimer=2.6f;vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.10f,0.45f),vehicle.chassis.getWorldCenter(),true);}audio.play("turbo_hiss");}
 
-    private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,1f+Math.min(0.22f,speed*0.012f),dt*1.8f);float cameraRoll=-vehicle.chassis.getAngle()*0.045f;camera.up.set(-MathUtils.sin(cameraRoll),MathUtils.cos(cameraRoll),0f);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
+    private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,0.84f+Math.min(0.12f,speed*0.006f),dt*1.8f);float cameraRoll=-vehicle.chassis.getAngle()*0.045f;camera.up.set(-MathUtils.sin(cameraRoll),MathUtils.cos(cameraRoll),0f);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
 
     private void drawParallaxBackground(boolean followCamera){
         float viewWidth=camera.viewportWidth*camera.zoom;
@@ -600,7 +600,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void renderWorld(){
         int biomeIndex=Math.min(9,Math.max(0,track.id-1)/7);
         batch.setProjectionMatrix(camera.combined);if(vignetteShader!=null&&vignetteShader.isCompiled()){batch.setShader(vignetteShader);vignetteShader.bind();vignetteShader.setUniformf("u_resolution",Gdx.graphics.getWidth(),Gdx.graphics.getHeight());vignetteShader.setUniformf("u_speed",vehicle.chassis.getLinearVelocity().len()*PPM);vignetteShader.setUniformf("u_time",elapsed);vignetteShader.setUniformf("u_biomeTint",0.82f+biomeIndex*0.02f,0.92f,1.0f-biomeIndex*0.025f);}
-        batch.begin();drawParallaxBackground(true);
+        batch.begin();drawParallaxBackground(true);batch.end();
+        renderScenery(biomeIndex);
+        batch.begin();
         Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];int start=Math.max(0,(int)((camera.position.x-22+24)/1.7f));int end=Math.min(terrainPoints.size()-1,(int)((camera.position.x+28+24)/1.7f));
         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
         for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
@@ -616,8 +618,72 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.end();batch.setShader(null);
         shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}shapes.end();
     }
-    private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.18f,h=v.spec.bodyHeight*1.15f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
-        for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius;b.draw(tire,wp.x-r,wp.y-r,r*2,r*2);}b.setColor(Color.WHITE);b.draw(driverSuit,v.torso.getPosition().x-0.20f,v.torso.getPosition().y-0.30f,0.40f,0.62f);b.setColor(new Color(0.78f,0.9f,1f,1));b.draw(helmet,v.head.getPosition().x-0.25f,v.head.getPosition().y-0.19f,0.5f,0.38f);
+    private void renderScenery(int biomeIndex){
+        float viewWidth=camera.viewportWidth*camera.zoom;
+        int first=MathUtils.floor((camera.position.x-viewWidth*0.70f)/12f);
+        int last=MathUtils.ceil((camera.position.x+viewWidth*0.70f)/12f);
+        shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Filled);
+        for(int i=first;i<=last;i++){
+            float seed=i*17.31f+track.seed*0.0031f;
+            float random=Math.abs(MathUtils.sin(seed)*43758.5453f)%1f;
+            float x=i*12f+random*5f;
+            float ground=getTerrainHeight(x)+0.85f;
+            float height=3.2f+random*2.8f;
+            if(biomeIndex==0||biomeIndex==2){
+                float trunk=0.22f+random*0.16f;
+                shapes.setColor(0.15f,0.10f,0.08f,0.95f);shapes.rect(x-trunk*0.5f,ground,trunk,height*0.48f);
+                shapes.setColor(0.055f,0.22f,0.18f,0.98f);
+                shapes.triangle(x,ground+height,x-height*0.42f,ground+height*0.30f,x+height*0.42f,ground+height*0.30f);
+                shapes.triangle(x,ground+height*0.78f,x-height*0.36f,ground+height*0.12f,x+height*0.36f,ground+height*0.12f);
+                shapes.setColor(0.78f,0.88f,0.92f,0.9f);
+                shapes.triangle(x,ground+height,x-height*0.13f,ground+height*0.67f,x+height*0.13f,ground+height*0.67f);
+            }else if(biomeIndex==1){
+                shapes.setColor(0.42f,0.18f,0.12f,0.92f);
+                shapes.triangle(x,ground+height*1.2f,x-height*0.48f,ground,x+height*0.55f,ground);
+                shapes.setColor(0.72f,0.34f,0.18f,0.82f);
+                shapes.rect(x+1.0f,ground,0.20f,height*0.52f);shapes.rect(x+0.55f,ground+height*0.24f,0.65f,0.18f);
+            }else if(biomeIndex==3){
+                float bw=1.5f+random*1.8f;
+                shapes.setColor(0.035f,0.08f,0.16f,0.98f);shapes.rect(x-bw*0.5f,ground,bw,height*1.10f);
+                shapes.setColor(0.04f,0.38f,0.58f,0.95f);shapes.rect(x-bw*0.5f,ground+height*0.98f,bw,0.09f);
+                shapes.setColor(0.10f,0.78f,0.92f,0.90f);
+                for(int row=0;row<4;row++)for(int col=0;col<2;col++)shapes.rect(x-bw*0.30f+col*bw*0.42f,ground+0.45f+row*0.64f,0.16f,0.24f);
+                shapes.setColor(0.95f,0.18f,0.58f,0.95f);shapes.rect(x-0.035f,ground+height*1.10f,0.07f,0.75f);
+            }else if(biomeIndex==4){
+                shapes.setColor(0.09f,0.075f,0.085f,1f);
+                shapes.triangle(x,ground+height*1.2f,x-height*0.58f,ground,x+height*0.58f,ground);
+                shapes.setColor(1f,0.24f,0.045f,0.95f);shapes.rect(x-0.06f,ground+height*0.40f,0.12f,height*0.36f);
+            }else if(biomeIndex==5){
+                shapes.setColor(0.075f,0.15f,0.10f,0.98f);shapes.rect(x-0.17f,ground,0.34f,height);
+                shapes.setColor(0.08f,0.42f,0.26f,0.94f);
+                shapes.circle(x,ground+height*0.82f,height*0.30f,18);
+                shapes.circle(x-height*0.18f,ground+height*0.64f,height*0.22f,16);
+                shapes.setColor(0.20f,0.90f,0.55f,0.82f);shapes.circle(x+height*0.11f,ground+height*0.90f,0.13f,12);
+            }else if(biomeIndex==6){
+                shapes.setColor(0.92f,0.30f,0.34f,0.92f);shapes.rect(x-0.11f,ground,0.22f,height*0.62f);
+                shapes.rect(x-0.58f,ground+height*0.30f,0.64f,0.16f);shapes.rect(x+0.02f,ground+height*0.46f,0.58f,0.14f);
+                shapes.setColor(0.22f,0.88f,0.94f,0.72f);shapes.circle(x+0.8f,ground+height*0.8f,0.14f,12);shapes.circle(x+1.1f,ground+height*0.96f,0.08f,10);
+            }else if(biomeIndex==7){
+                shapes.setColor(0.40f,0.16f,0.11f,0.98f);
+                shapes.triangle(x,ground+height,x-0.85f,ground,x+0.95f,ground);
+                shapes.setColor(0.96f,0.40f,0.18f,0.95f);shapes.rect(x+0.95f,ground,0.09f,height*0.75f);shapes.circle(x+1.0f,ground+height*0.76f,0.18f,12);
+            }else if(biomeIndex==8){
+                shapes.setColor(0.72f,0.84f,0.98f,0.60f);
+                shapes.circle(x,ground+height*0.82f,0.82f,16);shapes.circle(x+0.8f,ground+height*0.86f,0.62f,14);
+                shapes.setColor(0.25f,0.40f,0.58f,0.72f);
+                shapes.triangle(x+0.35f,ground+height*0.55f,x-0.55f,ground+height*0.82f,x+1.2f,ground+height*0.82f);
+            }else{
+                shapes.setColor(0.12f,0.15f,0.20f,0.98f);shapes.rect(x-0.12f,ground,0.24f,height);
+                shapes.rect(x-0.75f,ground+height*0.57f,0.88f,0.13f);shapes.rect(x+0.04f,ground+height*0.76f,0.72f,0.12f);
+                shapes.setColor(0.24f,0.32f,0.42f,0.9f);shapes.rect(x+1.2f,ground,0.8f,height*0.62f);
+                shapes.circle(x+1.6f,ground+height*0.62f,0.4f,14);
+            }
+        }
+        shapes.end();
+    }
+
+    private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.30f,h=v.spec.bodyHeight*1.24f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
+        for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius*1.12f;b.draw(tire,wp.x-r,wp.y-r,r*2,r*2);}b.setColor(Color.WHITE);b.draw(driverSuit,v.torso.getPosition().x-0.20f,v.torso.getPosition().y-0.30f,0.40f,0.62f);b.setColor(new Color(0.78f,0.9f,1f,1));b.draw(helmet,v.head.getPosition().x-0.25f,v.head.getPosition().y-0.19f,0.5f,0.38f);
         b.setColor(new Color(0.16f,0.2f,0.28f,0.95f));for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}b.setColor(Color.WHITE);}
     private void renderGhost(SpriteBatch b,Vector3 pose,VehicleSpec spec,Texture skin){
         float w=spec.bodyWidth*1.18f,h=spec.bodyHeight*1.15f;
