@@ -140,7 +140,7 @@ def validate_apk(apk_path: Path) -> None:
             if f"lib/{abi}/{native}" not in names:
                 fail(f"APK is missing {abi} native library: {native}")
 
-    print(f"[OK] APK package integrity and both Android ABIs verified ({apk_path.stat().st_size:,} bytes)")
+    print(f"[OK] APK package integrity and ARM64, ARMv7 and x86_64 native libraries verified ({apk_path.stat().st_size:,} bytes)")
 
 
 def main() -> None:
