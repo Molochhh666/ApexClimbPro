@@ -191,7 +191,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         java.util.Random random=new java.util.Random(track.seed);
         float x=-24f;
         float difficulty=0.90f+track.id*0.004f;
-        for(int i=0;i<250;i++){
+        // Keep the driving surface beyond the 400 m stage trigger.
+        for(int i=0;i<275;i++){
             float phase=i*0.17f+(track.seed%997)*0.013f;
             float broad=(float)Math.sin(phase*0.34f)*1.22f;
             float medium=(float)Math.sin(phase)*0.58f;
@@ -632,6 +633,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(x-lastX>100f){coins+=10;runCoins+=10;saveProgress();lastX=x;}
         speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
         if(vehicle.chassis.getPosition().y<-7f){crash("VEHICLE LOST");return;}
+        if(mode==Mode.RIVAL&&rival!=null&&rival.chassis.getPosition().x>=400f&&vehicle.chassis.getPosition().x<400f){
+            crash("RACE LOST");return;
+        }
         if(vehicle.chassis.getPosition().x>400f){
             if(mode==Mode.ENDLESS){
                 trackSegments++;trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);
@@ -885,7 +889,17 @@ public final class ApexClimbGame extends ApplicationAdapter {
         weather.render(batch,new Vector2(camera.position.x,camera.position.y));if(replayMode){batch.setColor(0.2f,0.8f,1f,0.30f);for(Vector2 rp:replayFrames)batch.draw(glow,rp.x-0.12f,rp.y-0.12f,0.24f,0.24f);batch.setColor(Color.WHITE);}
         if(boostTimer>0){batch.setShader(bloomShader);if(bloomShader!=null&&bloomShader.isCompiled()){bloomShader.bind();bloomShader.setUniformf("u_time",elapsed);bloomShader.setUniformf("u_glowStrength",1.5f);}batch.setColor(1,0.65f,0.2f,0.86f);Vector2 p=vehicle.chassis.getPosition();batch.draw(boostGlow,p.x-1.4f,p.y-0.8f,2.8f,1.6f);batch.draw(exhaustTexture,p.x-1.5f,p.y-0.2f,0.9f,0.35f);batch.setColor(Color.WHITE);}
         batch.end();batch.setShader(null);
-        shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}shapes.end();
+        shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);
+         shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));
+         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}
+         if(camera.position.x+camera.viewportWidth*camera.zoom*0.65f>388f){
+             float finishY=getTerrainHeight(400f);
+             shapes.setColor(new Color(0.10f,0.88f,1f,0.92f));
+             shapes.line(400f,finishY,400f,finishY+5.5f);
+             shapes.line(397.8f,finishY+5.2f,402.2f,finishY+5.2f);
+             shapes.line(397.8f,finishY+4.2f,402.2f,finishY+4.2f);
+         }
+         shapes.end();
     }
     private void renderScenery(int biomeIndex){
         float viewWidth=camera.viewportWidth*camera.zoom;
