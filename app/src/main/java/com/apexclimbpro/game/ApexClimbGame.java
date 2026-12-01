@@ -67,7 +67,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
         upgradeEngine=prefs.getInteger("upgrade_engine",1);upgradeSuspension=prefs.getInteger("upgrade_suspension",1);
         upgradeTires=prefs.getInteger("upgrade_tires",1);upgradeAbility=prefs.getInteger("upgrade_ability",1);
         upgradeCage=prefs.getInteger("upgrade_cage",1);
-        catalog=new ContentCatalog(); selectedSpec=catalog.vehicles.get(vehicleIndex); track=catalog.tracks.get(trackIndex);
+        catalog=new ContentCatalog();
+        if(!isVehicleUnlocked(catalog.vehicles.get(vehicleIndex))){
+            vehicleIndex=0;
+            while(vehicleIndex<catalog.vehicles.size()-1&&!isVehicleUnlocked(catalog.vehicles.get(vehicleIndex)))vehicleIndex++;
+        }
+        selectedSpec=catalog.vehicles.get(vehicleIndex); track=catalog.tracks.get(trackIndex);
         loadTextures(); initShaders(); audio=new AudioEngine(); audio.create(selectedSpec.vehicleClass,track.biome);
         weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
         Gdx.input.setInputProcessor(new InputAdapter(){
@@ -288,7 +293,30 @@ public final class ApexClimbGame extends ApplicationAdapter {
 
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
         if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);saveProgress();}}}
-        else if(screen==Screen.GARAGE){if(nx<0.18f){vehicleIndex=(vehicleIndex+catalog.vehicles.size()-1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(nx>0.82f){vehicleIndex=(vehicleIndex+1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(ny>0.50f&&ny<0.67f){if(nx<0.34f)tuneStiffness=0.65f+nx*3.2f;else if(nx<0.67f)tuneHeight=(nx-0.34f)*1.5f-0.25f;else tuneGrip=0.65f+(nx-0.67f)*2.5f;}else if(ny<0.10f)screen=Screen.MENU;else if(ny<0.18f){int price=280*upgradeCage;if(coins>=price&&upgradeCage<20){coins-=price;upgradeCage++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.26f){int price=260*upgradeAbility;if(coins>=price&&upgradeAbility<20){coins-=price;upgradeAbility++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.34f){int price=200*upgradeTires;if(coins>=price&&upgradeTires<20){coins-=price;upgradeTires++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.42f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.50f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;prefs.putInteger("coins",coins).flush();}}saveProgress();}
+        else if(screen==Screen.GARAGE){
+            if(nx<0.18f){vehicleIndex=(vehicleIndex+catalog.vehicles.size()-1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}
+            else if(nx>0.82f){vehicleIndex=(vehicleIndex+1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}
+            else if(ny>0.675f&&ny<0.78f&&nx>0.30f&&nx<0.70f&&!isVehicleUnlocked(selectedSpec)){
+                if(coins>=selectedSpec.unlockPrice){
+                    coins-=selectedSpec.unlockPrice;
+                    prefs.putBoolean("vehicle_unlocked_"+selectedSpec.id,true);
+                    saveProgress();
+                }
+            }
+            else if(!isVehicleUnlocked(selectedSpec)){ }
+            else if(ny>0.50f&&ny<0.67f){
+                if(nx<0.34f)tuneStiffness=0.65f+nx*3.2f;
+                else if(nx<0.67f)tuneHeight=(nx-0.34f)*1.5f-0.25f;
+                else tuneGrip=0.65f+(nx-0.67f)*2.5f;
+            }
+            else if(ny<0.10f)screen=Screen.MENU;
+            else if(ny<0.18f){int price=280*upgradeCage;if(coins>=price&&upgradeCage<20){coins-=price;upgradeCage++;}}
+            else if(ny<0.26f){int price=260*upgradeAbility;if(coins>=price&&upgradeAbility<20){coins-=price;upgradeAbility++;}}
+            else if(ny<0.34f){int price=200*upgradeTires;if(coins>=price&&upgradeTires<20){coins-=price;upgradeTires++;}}
+            else if(ny<0.42f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;}}
+            else if(ny<0.50f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;}}
+            saveProgress();
+        }
         else if(screen==Screen.PAUSED){if(ny<0.42f){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}else screen=Screen.PLAYING;}
         else if(screen==Screen.CRASHED){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}
         else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
@@ -316,7 +344,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
         accelerate=false;brake=false;abilityPressed=false;
     }
 
+    private boolean isVehicleUnlocked(VehicleSpec spec){
+        return spec!=null&&(spec.unlockedByDefault||prefs.getBoolean("vehicle_unlocked_"+spec.id,false));
+    }
     private void startRun(){
+        if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
@@ -503,10 +535,15 @@ public final class ApexClimbGame extends ApplicationAdapter {
         shapes.setColor(0.025f,0.075f,0.13f,1f); shapes.rect(w*0.045f,h*0.055f,w*0.91f,h*0.89f);
         shapes.setColor(0.08f,0.62f,0.92f,1f); shapes.rect(w*0.045f,h*0.88f,w*0.91f,Math.max(3f,3f*s));
         shapes.setColor(0.04f,0.18f,0.28f,1f); shapes.rect(w*0.07f,h*0.52f,w*0.86f,h*0.13f);
+        shapes.setColor(isVehicleUnlocked(selectedSpec)?new Color(0.08f,0.30f,0.25f,1f):new Color(0.05f,0.34f,0.52f,1f));
+        shapes.rect(w*0.30f,h*0.68f,w*0.40f,h*0.075f);
         for(int i=0;i<5;i++){shapes.setColor(0.025f,0.11f,0.18f,1f);shapes.rect(w*0.07f,h*(0.41f-i*0.073f),w*0.86f,h*0.055f);} shapes.end();
         batch.setShader(null); batch.setProjectionMatrix(ui); batch.begin();
         font.getData().setScale(2.0f*s); font.setColor(Color.WHITE); font.draw(batch,"PRO GARAGE",w*0.075f,h*0.91f);
         font.getData().setScale(1.18f*s); font.setColor(new Color(0.48f,0.85f,1f,1f)); font.draw(batch,selectedSpec.name+"   |   "+selectedSpec.vehicleClass,w*0.08f,h*0.79f);
+        font.getData().setScale(0.88f*s);
+        font.setColor(isVehicleUnlocked(selectedSpec)?new Color(0.42f,0.95f,0.72f,1f):Color.WHITE);
+        font.draw(batch,isVehicleUnlocked(selectedSpec)?"UNLOCKED - READY TO DRIVE":"UNLOCK FOR "+selectedSpec.unlockPrice+" COINS",w*0.33f,h*0.73f);
         font.getData().setScale(0.9f*s); font.setColor(Color.WHITE);
         font.draw(batch,"TUNING",w*0.085f,h*0.60f); font.draw(batch,"SUSPENSION",w*0.085f,h*0.455f); font.draw(batch,"ENGINE",w*0.085f,h*0.382f); font.draw(batch,"TIRES",w*0.085f,h*0.309f); font.draw(batch,"SPECIAL",w*0.085f,h*0.236f); font.draw(batch,"ROLL CAGE",w*0.085f,h*0.163f);
         font.setColor(new Color(0.70f,0.83f,0.94f,1f));
