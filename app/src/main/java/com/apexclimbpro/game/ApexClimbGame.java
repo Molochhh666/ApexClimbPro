@@ -143,7 +143,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
                     if(!"collectedCoin".equals(coin.getUserData())){
                         coin.setUserData("collectedCoin");pendingDeactivate.add(coin);
                         int value=doubleCoins?20:10;coins+=value;runCoins+=value;audio.play("coin_chime");
-                        if(dailyMissionIndex==1)addDailyProgress(value);
+                        if(dailyMissionIndex==1)addDailyProgress(1);
                     }
                 }
                 if(("fuel".equals(a)&&isPlayerVehicleBody(bodyB))||("fuel".equals(b)&&isPlayerVehicleBody(bodyA))){
@@ -446,6 +446,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(screen!=Screen.PLAYING)return;
         screen=Screen.PAUSED;
         releaseTouchControls();
+        if(prefs!=null)prefs.flush();
     }
 
     private boolean isVehicleUnlocked(VehicleSpec spec){
@@ -477,7 +478,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private String dailyMissionName(){
         switch(dailyMissionIndex){
             case 1:return "COLLECT 60 COINS";
-            case 2:return "LAND 5 FLIPS";
+            case 2:return "PERFORM 5 FLIPS";
             default:return "DRIVE 1,000 m";
         }
     }
@@ -494,7 +495,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
             dailyRewardClaimed=prefs.getBoolean("daily_claimed",false);
         }
     }
-    private void ensureDailyChallenge(){if(dailyDayKey!=currentDayKey())loadDailyChallenge();}
+    private void ensureDailyChallenge(){
+        if(dailyDayKey!=currentDayKey()){
+            loadDailyChallenge();
+            dailyDistanceCheckpoint=vehicle==null?0:((int)Math.max(0f,getRunDistance())/10)*10;
+        }
+    }
     private void addDailyProgress(int amount){
         if(amount<=0)return;
         ensureDailyChallenge();
@@ -506,7 +512,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         prefs.putInteger("daily_progress",dailyProgress);
         prefs.putBoolean("daily_claimed",dailyRewardClaimed);
-        prefs.putInteger("coins",coins);prefs.flush();
+        prefs.putInteger("coins",coins);
+        if(dailyRewardClaimed)prefs.flush();
     }
     private String dailyChallengeStatus(){
         ensureDailyChallenge();
@@ -617,6 +624,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void updateGame(float dt,float realDt){
+        ensureDailyChallenge();
         runTime+=realDt;dayCycle+=realDt*0.025f;
         abilityCooldown=Math.max(0,abilityCooldown-dt);
         if(gravityFlipTimer>0f){gravityFlipTimer=Math.max(0f,gravityFlipTimer-dt);if(gravityFlipTimer==0f)world.setGravity(new Vector2(0f,track.gravity));}
