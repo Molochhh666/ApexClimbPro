@@ -295,6 +295,25 @@ public final class ApexClimbGame extends ApplicationAdapter {
         return v;
     }
 
+    private String getModeObjective(){
+        switch(mode){
+            case GHOST:return "GHOST TRIAL  |  Beat your saved best time on this track";
+            case RIVAL:return "RIVAL RACE  |  Reach the 400m finish before the AI driver";
+            case HAZARD:return "HAZARD ESCAPE  |  Stay ahead of the pursuing boulder";
+            case STUNT:return "STUNT ARENA  |  Reach 1200 stunt points before the finish";
+            default:return "ENDLESS  |  Chain stages, collect coins and unlock new rides";
+        }
+    }
+    private String getModeName(){
+        switch(mode){
+            case GHOST:return "GHOST TRIAL";
+            case RIVAL:return "RIVAL RACE";
+            case HAZARD:return "HAZARD ESCAPE";
+            case STUNT:return "STUNT ARENA";
+            default:return "ENDLESS";
+        }
+    }
+
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
         if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);saveProgress();}}}
         else if(screen==Screen.GARAGE){
@@ -495,7 +514,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         if(rival!=null){
             float gap=vehicle.chassis.getPosition().x-rival.chassis.getPosition().x;
-            float pace=MathUtils.clamp(0.82f+gap*0.025f,0.68f,1.18f);
+            float pace=MathUtils.clamp(0.96f+gap*0.028f,0.76f,1.28f);
             for(Joint j:rival.joints)if(j instanceof WheelJoint){
                 WheelJoint w=(WheelJoint)j;
                 w.setMotorSpeed(-rival.spec.topSpeed*pace);
@@ -632,6 +651,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         for(int i=0;i<modes.length;i++){font.setColor(i==mode.ordinal()?Color.WHITE:new Color(0.72f,0.84f,0.94f,1f));font.draw(batch,modes[i],w*(0.078f+i*0.177f),h*0.695f);}
         font.getData().setScale(1.38f*s); font.setColor(Color.WHITE); font.draw(batch,"START RUN",w*0.085f,h*0.505f);
         font.getData().setScale(0.96f*s); font.setColor(new Color(0.77f,0.87f,0.96f,1f)); font.draw(batch,"30 VEHICLES   |   70 TRACKS   |   PHYSICS STUNTS",w*0.075f,h*0.42f);
+         font.getData().setScale(0.82f*s);font.setColor(new Color(0.62f,0.84f,0.98f,1f));font.draw(batch,getModeObjective(),w*0.075f,h*0.385f);
         font.getData().setScale(1.12f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"GARAGE",w*0.085f,h*0.335f); font.draw(batch,"CHANGE TRACK",w*0.55f,h*0.335f);
         font.getData().setScale(0.96f*s); font.setColor(Color.WHITE); font.draw(batch,"Select and tune your ride",w*0.085f,h*0.275f); font.draw(batch,"Current: "+track.name,w*0.55f,h*0.275f);
         font.getData().setScale(0.88f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
@@ -863,6 +883,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.draw(batch,"PAUSE",w*0.87f,h-30f*s);
         font.getData().setScale(0.88f*s);font.setColor(new Color(0.58f,0.82f,0.96f,1f));
         font.draw(batch,"DIST "+(int)getRunDistance()+" m",w*0.035f,h-62f*s);
+         font.draw(batch,getModeName(),w*0.49f,h-62f*s);
         font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
         if(flips>0)font.draw(batch,"FLIPS x"+flips,w*0.49f,h-62f*s);
         if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.68f,h-62f*s);
