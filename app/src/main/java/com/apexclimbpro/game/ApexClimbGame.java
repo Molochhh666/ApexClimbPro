@@ -46,6 +46,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private enum Screen { MENU, PLAYING, GARAGE, PAUSED, CRASHED } private Screen screen=Screen.MENU;
     private enum Mode { ENDLESS, GHOST, RIVAL, HAZARD, STUNT } private Mode mode=Mode.ENDLESS;
     private int vehicleIndex=0,trackIndex=0,coins=1800,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
+    private float spawnX=1.8f; private boolean rescueUsed=false; private static final int RESCUE_COST=350;
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
     private int dailyDayKey=0,dailyMissionIndex=0,dailyProgress=0,dailyDistanceCheckpoint=0;
     private boolean dailyRewardClaimed=false;
@@ -186,8 +187,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
             @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f*upgradeCage&&!shield){crash("DRIVER DOWN");}else if(head&&total>4.4f*upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
         });
         createTerrain(); createProps();
-        vehicle=createVehicle(selectedSpec,1.8f,2.2f); if(mode==Mode.HAZARD)createHazard();
-        if(mode==Mode.RIVAL)rival=createVehicle(catalog.vehicles.get(5),-1.6f,2.6f);else rival=null;
+        vehicle=createVehicle(selectedSpec,spawnX,getTerrainHeight(spawnX)+2.2f); if(mode==Mode.HAZARD)createHazard();
+        if(mode==Mode.RIVAL)rival=createVehicle(catalog.vehicles.get(5),spawnX-3.6f,getTerrainHeight(spawnX-3.6f)+2.6f);else rival=null;
         rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.17f,0.19f,0.25f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
         headlight=new ConeLight(rayHandler,96,new Color(0.72f,0.88f,1f,0.76f),22f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,0f,28f);headlight.setSoft(true);headlight.setSoftnessLength(2.2f);
         underglow=new PointLight(rayHandler,48,new Color(0.08f,0.72f,1f,0.72f),4f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y-0.4f);underglow.setSoft(true);
@@ -464,7 +465,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             saveProgress();
         }
         else if(screen==Screen.PAUSED){if(ny<0.42f){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}else screen=Screen.PLAYING;}
-        else if(screen==Screen.CRASHED){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}
+        else if(screen==Screen.CRASHED){if(nx<0.34f){screen=Screen.MENU;saveProgress();}else if(nx<0.67f){rescueRun();}else startRun();}
         else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
     }
 
@@ -502,7 +503,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void startRun(){
         ensureDailyChallenge();
         if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
-        screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
+        screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;spawnX=1.8f;rescueUsed=false;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;dailyDistanceCheckpoint=0;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         landingTimer=0f;airImpactSpeed=0f;perfectLandings=0;landingFeedback="";
@@ -646,6 +647,27 @@ public final class ApexClimbGame extends ApplicationAdapter {
         saveProgress();
         if(mode==Mode.GHOST&&("GHOST RECORD SET".equals(reason)||"GHOST BEATEN".equals(reason)))saveGhostRecord();
         audio.play(completed?"stunt_fanfare":"crate_smash");shake=0.65f;
+    }
+
+    private boolean canRescue(){
+        if(rescueUsed||coins<RESCUE_COST||vehicle==null)return false;
+        float x=vehicle.chassis.getPosition().x;
+        return x<398.2f&&!"STAGE COMPLETE".equals(crashReason)&&!"RACE WON".equals(crashReason)&&
+            !"GHOST BEATEN".equals(crashReason)&&!"GHOST RECORD SET".equals(crashReason)&&
+            !"ESCAPED THE CHASER".equals(crashReason)&&!"STUNT MASTER".equals(crashReason);
+    }
+
+    /** One paid, mid-run recovery. Rebuilds the physics world at the last wreck position. */
+    private void rescueRun(){
+        if(!canRescue())return;
+        spawnX=MathUtils.clamp(vehicle.chassis.getPosition().x,1.8f,398.0f);
+        coins-=RESCUE_COST;rescueUsed=true;screen=Screen.PLAYING;
+        releaseTouchControls();fuel=35f;abilityCharge=0.5f;abilityCooldown=0f;
+        shield=true;magnet=false;doubleCoins=false;superGrip=false;superGripTimer=0f;
+        airTime=0f;airImpactSpeed=0f;landingTimer=0f;landingFeedback="";combo=1f;comboTimer=0f;
+        physicsAccumulator=0f;replayFrames.clear();lastX=spawnX;
+        buildWorld();camera.position.set(spawnX,getTerrainHeight(spawnX)+4f,0f);camera.update();
+        saveProgress();
     }
 
     @Override public void render(){
@@ -799,7 +821,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(vehicle.chassis.getPosition().x>400f){
             if(mode==Mode.ENDLESS){
                 trackSegments++;trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);
-                saveProgress();lastX=1.8f;buildWorld();
+                saveProgress();lastX=1.8f;spawnX=1.8f;buildWorld();
             }else if(mode==Mode.RIVAL){
                 crash(vehicle.chassis.getPosition().x>rival.chassis.getPosition().x+1.5f?"RACE WON":"RACE LOST");
             }else if(mode==Mode.GHOST){
@@ -1307,9 +1329,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
             font.draw(batch,"STUNT SCORE  "+(int)lastRunStunt+"   |   FLIPS  "+flips,w*0.23f,h*0.38f);
             font.draw(batch,"PERFECT LANDINGS  "+perfectLandings,w*0.23f,h*0.33f);
             font.getData().setScale(1.0f*s);font.setColor(new Color(0.42f,0.82f,1f,1f));
-            font.draw(batch,"MENU",w*0.25f,h*0.27f);font.draw(batch,"RACE AGAIN",w*0.60f,h*0.27f);
+            font.draw(batch,"MENU",w*0.19f,h*0.27f);
+            font.setColor(canRescue()?new Color(0.42f,1f,0.70f,1f):new Color(0.48f,0.56f,0.64f,1f));
+            font.draw(batch,rescueUsed?"RESCUE USED":(canRescue()?"RESCUE - 350":"RESCUE LOCKED"),w*0.43f,h*0.27f);
+            font.setColor(new Color(0.42f,0.82f,1f,1f));font.draw(batch,"RACE AGAIN",w*0.72f,h*0.27f);
             font.getData().setScale(0.72f*s);font.setColor(new Color(0.60f,0.72f,0.83f,1f));
-            font.draw(batch,"TAP LEFT TO MENU  |  TAP RIGHT TO RETRY",w*0.24f,h*0.225f);
+            font.draw(batch,"LEFT: MENU     CENTER: ONE-TIME RECOVERY     RIGHT: RETRY",w*0.17f,h*0.225f);
         }else{
             font.draw(batch,subtitle,w*0.22f,h*0.48f);
             font.getData().setScale(1.0f*s);font.setColor(new Color(0.42f,0.82f,1f,1f));
