@@ -50,6 +50,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private int dailyDayKey=0,dailyMissionIndex=0,dailyProgress=0,dailyDistanceCheckpoint=0;
     private boolean dailyRewardClaimed=false;
     private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f,hazardGripMultiplier=1f;
+    private float landingTimer=0f,airImpactSpeed=0f;
+    private int perfectLandings=0;
+    private String landingFeedback="";
     private float gravityFlipTimer=0f,superGripTimer=0f,driftTimer=0f;
     private String crashReason="WIPEOUT";
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
@@ -318,6 +321,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private float getTerrainHeight(float x){if(terrainPoints.isEmpty())return 1f;int idx=MathUtils.clamp((int)((x+24f)/1.7f),0,terrainPoints.size()-2);Vector2 a=terrainPoints.get(idx),b=terrainPoints.get(idx+1);return MathUtils.lerp(a.y,b.y,MathUtils.clamp((x-a.x)/(b.x-a.x),0,1));}
+    private float getTerrainAngle(float x){
+        if(terrainPoints.size()<2)return 0f;
+        int idx=MathUtils.clamp((int)((x+24f)/1.7f),0,terrainPoints.size()-2);
+        Vector2 a=terrainPoints.get(idx),b=terrainPoints.get(idx+1);
+        return MathUtils.atan2(b.y-a.y,b.x-a.x);
+    }
 
     private Vehicle createVehicle(VehicleSpec spec,float x,float y){
         Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));try{v.paintColor=Color.valueOf(spec.paint.replace("#",""));}catch(Exception ignored){v.paintColor.set(Color.WHITE);}
@@ -417,8 +426,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
             else if(ny<0.18f){int price=280*upgradeCage;if(coins>=price&&upgradeCage<20){coins-=price;upgradeCage++;}}
             else if(ny<0.26f){int price=260*upgradeAbility;if(coins>=price&&upgradeAbility<20){coins-=price;upgradeAbility++;}}
             else if(ny<0.34f){int price=200*upgradeTires;if(coins>=price&&upgradeTires<20){coins-=price;upgradeTires++;}}
-            else if(ny<0.42f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;}}
-            else if(ny<0.50f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;}}
+            else if(ny<0.42f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;}}
+            else if(ny<0.50f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;}}
             saveProgress();
         }
         else if(screen==Screen.PAUSED){if(ny<0.42f){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}else screen=Screen.PLAYING;}
@@ -463,6 +472,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;dailyDistanceCheckpoint=0;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
+        landingTimer=0f;airImpactSpeed=0f;perfectLandings=0;landingFeedback="";
         physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
         gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;
         previousGhost.clear();
@@ -695,9 +705,39 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(fuel<=0f){crash("OUT OF FUEL");return;}
         boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,new Vector2(camera.position.x,camera.position.y));
         float speed=vehicle.chassis.getLinearVelocity().len();
-        if(!isVehicleGrounded()){airTime+=dt;}
-        else if(airTime>0.8f){int gained=(int)(airTime/0.75f);stuntScore+=gained*125*combo;combo=Math.min(5f,combo+0.5f);comboTimer=2.8f;audio.play("stunt_fanfare");airTime=0;}
-        else airTime=0;
+        if(!isVehicleGrounded()){
+            airTime+=dt;
+            float downwardSpeed=-vehicle.chassis.getLinearVelocity().y;
+            if(downwardSpeed>0f)airImpactSpeed=Math.max(airImpactSpeed,downwardSpeed);
+        }else if(airTime>0.8f){
+            int gained=(int)(airTime/0.75f);
+            stuntScore+=gained*125*combo;
+            combo=Math.min(5f,combo+0.5f);
+            comboTimer=2.8f;
+            float terrainAngle=getTerrainAngle(vehicle.chassis.getPosition().x);
+            float angleError=Math.abs(MathUtils.atan2(
+                MathUtils.sin(vehicle.chassis.getAngle()-terrainAngle),
+                MathUtils.cos(vehicle.chassis.getAngle()-terrainAngle)));
+            int contacts=0;
+            for(Body wheel:vehicle.wheels)if(wheelGroundContacts.getOrDefault(wheel,0)>0)contacts++;
+            int requiredContacts=Math.min(2,vehicle.wheels.size());
+            if(contacts>=requiredContacts&&angleError<=0.22f&&airImpactSpeed<=5.5f){
+                int bonus=(int)(300f*combo);
+                stuntScore+=bonus;perfectLandings++;
+                landingFeedback="PERFECT LANDING +"+bonus;
+            }else if(contacts>=requiredContacts&&angleError<=0.48f&&airImpactSpeed<=8.5f){
+                int bonus=(int)(150f*combo);
+                stuntScore+=bonus;
+                landingFeedback="CLEAN LANDING +"+bonus;
+            }else{
+                landingFeedback="HARD LANDING";
+            }
+            landingTimer=1.55f;airImpactSpeed=0f;
+            audio.play("stunt_fanfare");airTime=0f;
+        }else{
+            airTime=0f;airImpactSpeed=0f;
+        }
+        landingTimer=Math.max(0f,landingTimer-realDt);
         float angle=vehicle.chassis.getAngle();float delta=MathUtils.atan2(MathUtils.sin(angle-previousAngle),MathUtils.cos(angle-previousAngle));angleAccum+=delta;previousAngle=angle;if(Math.abs(angleAccum)>MathUtils.PI*2f){flips++;angleAccum=0;combo=Math.min(6f,combo+0.8f);stuntScore+=400*combo;audio.play("stunt_fanfare");if(dailyMissionIndex==2)addDailyProgress(1);}
         comboTimer=Math.max(0,comboTimer-realDt);if(comboTimer==0)combo=1;
         if(mode==Mode.HAZARD&&hazardBody!=null){
@@ -1194,6 +1234,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
         font.draw(batch,getModeStat(),w*0.68f,h-62f*s);
         if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.86f,h-62f*s);
+        if(landingTimer>0f){
+            font.getData().setScale(1.28f*s);
+            if(landingFeedback.startsWith("PERFECT"))font.setColor(new Color(0.34f,1f,0.72f,1f));
+            else if(landingFeedback.startsWith("CLEAN"))font.setColor(new Color(0.36f,0.82f,1f,1f));
+            else font.setColor(new Color(1f,0.62f,0.30f,1f));
+            font.draw(batch,landingFeedback,w*0.34f,h*0.39f);
+        }
         font.getData().setScale(0.72f*s);font.setColor(new Color(0.70f,0.88f,0.96f,1f));
         font.draw(batch,"FUEL "+(int)fuel+"%",w*0.39f,98f*s);
         font.getData().setScale(1.02f*s);font.setColor(Color.WHITE);
@@ -1216,6 +1263,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             font.draw(batch,"COINS EARNED  "+lastRunCoins,w*0.23f,h*0.52f);
             font.draw(batch,"BEST DISTANCE  "+(int)bestDistance+" m",w*0.23f,h*0.45f);
             font.draw(batch,"STUNT SCORE  "+(int)lastRunStunt+"   |   FLIPS  "+flips,w*0.23f,h*0.38f);
+            font.draw(batch,"PERFECT LANDINGS  "+perfectLandings,w*0.23f,h*0.33f);
             font.getData().setScale(1.0f*s);font.setColor(new Color(0.42f,0.82f,1f,1f));
             font.draw(batch,"MENU",w*0.25f,h*0.27f);font.draw(batch,"RACE AGAIN",w*0.60f,h*0.27f);
             font.getData().setScale(0.72f*s);font.setColor(new Color(0.60f,0.72f,0.83f,1f));
