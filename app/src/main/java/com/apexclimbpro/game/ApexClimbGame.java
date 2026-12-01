@@ -287,16 +287,23 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         for(int h=0;h<track.hazards.size();h++){
             String hazardName=track.hazards.get(h).toLowerCase();
-            float x=45f+h*108f;float y=getTerrainHeight(x)+0.5f;
-            boolean solid=hazardName.contains("spike")||hazardName.contains("rock")||
-                hazardName.contains("boulder")||hazardName.contains("meteor")||
-                hazardName.contains("drone")||hazardName.contains("gate")||
-                hazardName.contains("laser")||hazardName.contains("cactus")||
-                hazardName.contains("coral")||hazardName.contains("cannon");
+            float x=45f+h*108f;
+            boolean falling=hazardName.contains("fall")||hazardName.contains("meteor")||hazardName.contains("rolling snow");
+            float y=getTerrainHeight(x)+(falling?5.2f:0.5f);
+            boolean solid=falling||hazardName.contains("spike")||hazardName.contains("rock")||
+                hazardName.contains("boulder")||hazardName.contains("drone")||
+                hazardName.contains("gate")||hazardName.contains("laser")||
+                hazardName.contains("cactus")||hazardName.contains("coral")||
+                hazardName.contains("cannon")||hazardName.contains("pine")||
+                hazardName.contains("log")||hazardName.contains("root bridge")||
+                hazardName.contains("wreck")||hazardName.contains("crater");
             BodyDef d=new BodyDef();d.type=BodyDef.BodyType.StaticBody;d.position.set(x,y);
-            Body hazard=world.createBody(d);PolygonShape shape=new PolygonShape();shape.setAsBox(0.42f,0.42f);
+            Body hazard=world.createBody(d);PolygonShape shape=new PolygonShape();
+            float halfWidth=hazardName.contains("island")?1.15f:(hazardName.contains("slab")||hazardName.contains("basalt")?0.72f:0.42f);
+            float halfHeight=hazardName.contains("island")?0.72f:(hazardName.contains("slab")||hazardName.contains("basalt")?0.48f:0.42f);
+            shape.setAsBox(halfWidth,halfHeight);
             FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.isSensor=!solid;
-            fixture.friction=0.85f;fixture.restitution=0.04f;
+            fixture.density=2.2f;fixture.friction=0.85f;fixture.restitution=0.04f;
             hazard.createFixture(fixture);shape.dispose();hazard.setUserData("hazard:"+track.hazards.get(h));props.add(hazard);
         }
         for(int bridge=0;bridge<track.bridgeCount;bridge++){
@@ -803,13 +810,22 @@ public final class ApexClimbGame extends ApplicationAdapter {
             if(!(data instanceof String)||!((String)data).startsWith("hazard:")||!hazard.isActive())continue;
             String name=((String)data).substring(7).toLowerCase();
             float dx=hazard.getPosition().x-car.x;
+            boolean falling=name.contains("fall")||name.contains("meteor")||name.contains("rolling snow");
+            if(falling&&dx>0.5f&&dx<22f&&hazard.getType()==BodyDef.BodyType.StaticBody){
+                // Trigger overhead debris only when the player approaches; it then becomes a real Box2D obstacle.
+                hazard.setType(BodyDef.BodyType.DynamicBody);
+                hazard.setAwake(true);
+                float rollSpeed=name.contains("rolling snow")?1.15f:(name.contains("meteor")?0.45f:0.15f);
+                hazard.setLinearVelocity(-rollSpeed,-0.35f);
+                hazard.setAngularVelocity(name.contains("rolling snow")?-1.8f:-0.35f);
+            }
             if(Math.abs(dx)>6f)continue;
             if(name.contains("ice")||name.contains("snow")){
                 if(Math.abs(dx)<4.0f)hazardGripMultiplier=Math.min(hazardGripMultiplier,0.42f);
             }else if((name.contains("sand")||name.contains("mud")||name.contains("pit"))&&Math.abs(dx)<2.4f&&velocityX>0.5f){
                 hazardGripMultiplier=Math.min(hazardGripMultiplier,0.62f);
                 vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(92f,velocityX*17f),0f),true);
-            }else if((name.contains("gap")||name.contains("crevasse"))&&Math.abs(dx)<1.6f){
+            }else if((name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge"))&&Math.abs(dx)<1.6f){
                 vehicle.chassis.applyForceToCenter(new Vector2(0f,-24f),true);
             }
             if(name.contains("wind")||name.contains("current")||name.contains("shear")||name.contains("jet")){
@@ -1115,7 +1131,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             target.draw(boulderTexture,x-0.62f,y-0.62f,1.24f,1.24f);
             target.setColor(Color.WHITE);target.draw(glassTexture,x-0.42f,y-0.60f,0.28f,0.84f);
             target.draw(glassTexture,x+0.12f,y-0.54f,0.28f,0.78f);
-        }else if(name.contains("rock")||name.contains("fall")||name.contains("meteor")||name.contains("drone")||name.contains("island")||name.contains("boulder")){
+        }else if(name.contains("rock")||name.contains("fall")||name.contains("meteor")||name.contains("drone")||name.contains("island")||name.contains("boulder")||name.contains("snow")){
             target.setColor(1f,0.78f,0.62f,1f);target.draw(boulderTexture,x-0.68f,y-0.68f,1.36f,1.36f);
         }else if(name.contains("vine")||name.contains("root")||name.contains("log")||name.contains("bridge")){
             target.setColor(0.22f,0.58f,0.28f,1f);target.draw(crateTexture,x-0.70f,y-0.45f,1.40f,0.90f);
