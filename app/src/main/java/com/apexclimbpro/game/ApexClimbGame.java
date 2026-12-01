@@ -55,6 +55,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
     private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
+    private int nextVehicleCollisionGroup=-1;
     private int flips=0,lastFlipCount=0; private float previousAngle=0f,angleAccum=0f;
     private String currentBiome="Alpine Highlands"; private float timeSinceGhost=0f;
 
@@ -320,8 +321,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
 
     private Vehicle createVehicle(VehicleSpec spec,float x,float y){
         Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));
+        // Negative Box2D groups suppress self-collision within one vehicle while
+        // distinct group IDs keep separate vehicles collidable (for rival races).
+        short collisionGroup=(short)nextVehicleCollisionGroup;
+        nextVehicleCollisionGroup=nextVehicleCollisionGroup==Short.MIN_VALUE?-1:nextVehicleCollisionGroup-1;
         BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);bd.allowSleep=false;bd.linearDamping=0.06f;bd.angularDamping=0.42f;bd.bullet=true;v.chassis=world.createBody(bd);
-        PolygonShape box=new PolygonShape();box.setAsBox(spec.bodyWidth*0.5f,spec.bodyHeight*0.5f);FixtureDef chassisFd=new FixtureDef();chassisFd.shape=box;chassisFd.density=2.1f*spec.massScale;chassisFd.friction=0.55f;chassisFd.restitution=0.05f;v.chassis.createFixture(chassisFd);box.dispose();v.chassis.setUserData("chassis");
+        PolygonShape box=new PolygonShape();box.setAsBox(spec.bodyWidth*0.5f,spec.bodyHeight*0.5f);FixtureDef chassisFd=new FixtureDef();chassisFd.shape=box;chassisFd.density=2.1f*spec.massScale;chassisFd.friction=0.55f;chassisFd.restitution=0.05f;chassisFd.filter.groupIndex=collisionGroup;v.chassis.createFixture(chassisFd);box.dispose();v.chassis.setUserData("chassis");
         int wheelCount=Math.max(2,Math.min(6,spec.wheelCount));
         float wheelSpacing=spec.bodyWidth*(wheelCount>=6?0.28f:(wheelCount>=4?0.36f:0.65f));
         for(int i=0;i<wheelCount;i++){
@@ -329,7 +334,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             float wy=y-spec.bodyHeight*0.5f-spec.wheelRadius*0.70f+tuneHeight;
             BodyDef wd=new BodyDef();wd.type=BodyDef.BodyType.DynamicBody;wd.position.set(wx,wy);wd.allowSleep=false;wd.angularDamping=0.25f;
             Body wheel=world.createBody(wd);CircleShape circle=new CircleShape();circle.setRadius(spec.wheelRadius);
-            FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;
+            FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;wfd.filter.groupIndex=collisionGroup;
             wheel.createFixture(wfd);circle.dispose();wheel.setUserData("wheel");
             WheelJointDef wjd=new WheelJointDef();wjd.initialize(v.chassis,wheel,new Vector2(wx,wy),new Vector2(0,1));
             wjd.frequencyHz=Math.max(1f,spec.suspensionFrequency*upgradeSuspension*tuneStiffness);wjd.dampingRatio=spec.dampingRatio;
@@ -337,8 +342,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
             Joint joint=world.createJoint(wjd);v.wheels.add(wheel);v.joints.add(joint);
         }
         // Ragdoll driver: torso and helmet are distinct rigid bodies with spring-return revolute joints.
-        BodyDef td=new BodyDef();td.type=BodyDef.BodyType.DynamicBody;td.position.set(x,y+spec.bodyHeight*0.62f);td.linearDamping=0.25f;v.torso=world.createBody(td);PolygonShape torsoShape=new PolygonShape();torsoShape.setAsBox(0.16f,0.29f);FixtureDef tfd=new FixtureDef();tfd.shape=torsoShape;tfd.density=0.28f;tfd.filter.groupIndex=-2;v.torso.createFixture(tfd);torsoShape.dispose();v.torso.setUserData("driverTorso");
-        BodyDef hd=new BodyDef();hd.type=BodyDef.BodyType.DynamicBody;hd.position.set(x,y+spec.bodyHeight*0.62f+0.42f);hd.linearDamping=0.18f;hd.bullet=true;v.head=world.createBody(hd);CircleShape hs=new CircleShape();hs.setRadius(0.20f);FixtureDef hfd=new FixtureDef();hfd.shape=hs;hfd.density=0.12f;hfd.filter.groupIndex=-2;v.head.createFixture(hfd);hs.dispose();v.head.setUserData("driverHead");
+        BodyDef td=new BodyDef();td.type=BodyDef.BodyType.DynamicBody;td.position.set(x,y+spec.bodyHeight*0.62f);td.linearDamping=0.25f;v.torso=world.createBody(td);PolygonShape torsoShape=new PolygonShape();torsoShape.setAsBox(0.16f,0.29f);FixtureDef tfd=new FixtureDef();tfd.shape=torsoShape;tfd.density=0.28f;tfd.filter.groupIndex=collisionGroup;v.torso.createFixture(tfd);torsoShape.dispose();v.torso.setUserData("driverTorso");
+        BodyDef hd=new BodyDef();hd.type=BodyDef.BodyType.DynamicBody;hd.position.set(x,y+spec.bodyHeight*0.62f+0.42f);hd.linearDamping=0.18f;hd.bullet=true;v.head=world.createBody(hd);CircleShape hs=new CircleShape();hs.setRadius(0.20f);FixtureDef hfd=new FixtureDef();hfd.shape=hs;hfd.density=0.12f;hfd.filter.groupIndex=collisionGroup;v.head.createFixture(hfd);hs.dispose();v.head.setUserData("driverHead");
         RevoluteJointDef rj=new RevoluteJointDef();rj.initialize(v.chassis,v.torso,new Vector2(x,y+spec.bodyHeight*0.42f));rj.enableLimit=true;rj.lowerAngle=-0.34f;rj.upperAngle=0.34f;rj.enableMotor=true;rj.motorSpeed=0;rj.maxMotorTorque=1.8f*upgradeCage;world.createJoint(rj);
         RevoluteJointDef hj=new RevoluteJointDef();hj.initialize(v.torso,v.head,new Vector2(x,y+spec.bodyHeight*0.62f+0.18f));hj.enableLimit=true;hj.lowerAngle=-0.30f;hj.upperAngle=0.30f;hj.enableMotor=true;hj.motorSpeed=0;hj.maxMotorTorque=0.8f*upgradeCage;world.createJoint(hj);
         return v;
