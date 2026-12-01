@@ -277,10 +277,17 @@ public final class ApexClimbGame extends ApplicationAdapter {
             pad.setUserData("boost");props.add(pad);
         }
         for(int h=0;h<track.hazards.size();h++){
+            String hazardName=track.hazards.get(h).toLowerCase();
             float x=45f+h*108f;float y=getTerrainHeight(x)+0.5f;
-            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);
+            boolean solid=hazardName.contains("spike")||hazardName.contains("rock")||
+                hazardName.contains("boulder")||hazardName.contains("meteor")||
+                hazardName.contains("drone")||hazardName.contains("gate")||
+                hazardName.contains("laser")||hazardName.contains("cactus")||
+                hazardName.contains("coral")||hazardName.contains("cannon");
+            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.StaticBody;d.position.set(x,y);
             Body hazard=world.createBody(d);PolygonShape shape=new PolygonShape();shape.setAsBox(0.42f,0.42f);
-            FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.density=1.4f;fixture.friction=0.85f;fixture.restitution=0.04f;
+            FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.isSensor=!solid;
+            fixture.friction=0.85f;fixture.restitution=0.04f;
             hazard.createFixture(fixture);shape.dispose();hazard.setUserData("hazard:"+track.hazards.get(h));props.add(hazard);
         }
         for(int bridge=0;bridge<track.bridgeCount;bridge++){
