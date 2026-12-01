@@ -347,7 +347,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
-        if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);saveProgress();}}}
+        if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);loadBiomeBackground((track.id-1)/7);saveProgress();}}}
         else if(screen==Screen.GARAGE){
             if(nx<0.18f){selectVehicle(vehicleIndex-1);}
             else if(nx>0.82f){selectVehicle(vehicleIndex+1);}
