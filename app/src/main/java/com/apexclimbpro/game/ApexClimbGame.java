@@ -1095,13 +1095,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
         b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
         for(Body wheel:v.wheels){
             Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius*1.12f;
-            b.draw(tire,wp.x-r,wp.y-r,r,r,r*2f,r*2f,1f,1f,wheel.getAngle()*MathUtils.radiansToDegrees);
+            b.draw(tire,wp.x-r,wp.y-r,r,r,r*2f,r*2f,1f,1f,wheel.getAngle()*MathUtils.radiansToDegrees,0,0,tire.getWidth(),tire.getHeight(),false,false);
         }
         b.setColor(Color.WHITE);
         Vector2 torso=v.torso.getPosition();
-        b.draw(driverSuit,torso.x-0.20f,torso.y-0.31f,0.20f,0.31f,0.40f,0.62f,1f,1f,v.torso.getAngle()*MathUtils.radiansToDegrees);
+        b.draw(driverSuit,torso.x-0.20f,torso.y-0.31f,0.20f,0.31f,0.40f,0.62f,1f,1f,v.torso.getAngle()*MathUtils.radiansToDegrees,0,0,driverSuit.getWidth(),driverSuit.getHeight(),false,false);
         Vector2 head=v.head.getPosition();
-        b.draw(helmet,head.x-0.25f,head.y-0.19f,0.25f,0.19f,0.50f,0.38f,1f,1f,v.head.getAngle()*MathUtils.radiansToDegrees);
+        b.draw(helmet,head.x-0.25f,head.y-0.19f,0.25f,0.19f,0.50f,0.38f,1f,1f,v.head.getAngle()*MathUtils.radiansToDegrees,0,0,helmet.getWidth(),helmet.getHeight(),false,false);
         b.setColor(0.16f,0.20f,0.28f,0.95f);
         for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}
         b.setColor(Color.WHITE);
