@@ -129,7 +129,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
                 }
             }
             @Override public void preSolve(Contact c,Manifold old){}
-            @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f/upgradeCage&&!shield){crash();}else if(head&&total>4.4f/upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
+            @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f/upgradeCage&&!shield){crash("DRIVER DOWN");}else if(head&&total>4.4f/upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
         });
         createTerrain(); createProps();
         vehicle=createVehicle(selectedSpec,1.8f,2.2f); if(mode==Mode.HAZARD)createHazard();
@@ -197,7 +197,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
         if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);saveProgress();}}}
         else if(screen==Screen.GARAGE){if(nx<0.18f){vehicleIndex=(vehicleIndex+catalog.vehicles.size()-1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(nx>0.82f){vehicleIndex=(vehicleIndex+1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(ny>0.50f&&ny<0.67f){if(nx<0.34f)tuneStiffness=0.65f+nx*3.2f;else if(nx<0.67f)tuneHeight=(nx-0.34f)*1.5f-0.25f;else tuneGrip=0.65f+(nx-0.67f)*2.5f;}else if(ny<0.10f)screen=Screen.MENU;else if(ny<0.18f){int price=280*upgradeCage;if(coins>=price&&upgradeCage<20){coins-=price;upgradeCage++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.26f){int price=260*upgradeAbility;if(coins>=price&&upgradeAbility<20){coins-=price;upgradeAbility++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.34f){int price=200*upgradeTires;if(coins>=price&&upgradeTires<20){coins-=price;upgradeTires++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.42f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.50f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;prefs.putInteger("coins",coins).flush();}}saveProgress();}
-        else if(screen==Screen.PAUSED){if(ny<0.55f)screen=Screen.PLAYING;else if(nx<0.5f)screen=Screen.MENU;else startRun();}
+        else if(screen==Screen.PAUSED){if(ny<0.42f){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}else screen=Screen.PLAYING;}
         else if(screen==Screen.CRASHED){if(nx<0.5f){screen=Screen.MENU;saveProgress();}else startRun();}
         else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
     }
@@ -262,7 +262,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
         renderWorld();renderLighting(dt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
         if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume    |    Left: menu    |    Right: restart");
-        if(screen==Screen.CRASHED)renderOverlay("WIPEOUT","Tap left for garage/menu    |    Tap right to retry");
+        if(screen==Screen.CRASHED)renderOverlay(crashReason,"Tap left for menu    |    Tap right to retry");
     }
 
     private void updateGame(float dt,float realDt){
@@ -466,29 +466,38 @@ public final class ApexClimbGame extends ApplicationAdapter {
 
     private void renderHud(){
         final float w=Gdx.graphics.getWidth(), h=Gdx.graphics.getHeight(); final float s=Math.max(0.85f,h/720f);
-        Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h); float speed=vehicle.chassis.getLinearVelocity().len()*7.2f;
-        shapes.setProjectionMatrix(ui); shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0.008f,0.02f,0.04f,0.72f); shapes.rect(0,h-88f*s,w,88f*s); shapes.setColor(0.008f,0.02f,0.04f,0.58f); shapes.rect(0,0,w,100f*s);
-        shapes.setColor(0.08f,0.62f,0.92f,0.95f); shapes.rect(0,h-3f*s,w,3f*s); shapes.setColor(0.04f,0.16f,0.24f,0.92f);
-        shapes.rect(w*0.025f,20f*s,w*0.22f,64f*s); shapes.rect(w*0.39f,20f*s,w*0.22f,64f*s); shapes.rect(w*0.755f,20f*s,w*0.22f,64f*s); shapes.end();
-        batch.setShader(null); batch.setProjectionMatrix(ui); batch.begin();
-        font.getData().setScale(1.12f*s); font.setColor(Color.WHITE);
-        font.draw(batch,vehicle.spec.name,w*0.035f,h-30f*s); font.draw(batch,String.format("%03.0f KM/H",speed),w*0.28f,h-30f*s);
-        font.draw(batch,"TILT "+(int)(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees)+" DEG",w*0.49f,h-30f*s); font.draw(batch,"ABILITY "+(int)(abilityCharge*100)+"%",w*0.68f,h-30f*s); font.draw(batch,"PAUSE ",w*0.87f,h-30f*s);
-        font.getData().setScale(0.88f*s); font.setColor(new Color(0.58f,0.82f,0.96f,1f));
-        font.draw(batch,"DIST "+(int)getRunDistance()+" m",w*0.035f,h-62f*s); font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
-        if(flips>0)font.draw(batch,"FLIPS x"+flips,w*0.49f,h-62f*s); if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.68f,h-62f*s);
-        shapes.end();
-        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h);
+        float speed=vehicle.chassis.getLinearVelocity().len()*7.2f;
         float fuelWidth=w*0.22f;
+        shapes.setProjectionMatrix(ui);shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.008f,0.02f,0.04f,0.80f);shapes.rect(0,h-88f*s,w,88f*s);
+        shapes.setColor(0.008f,0.02f,0.04f,0.72f);shapes.rect(0,0,w,100f*s);
+        shapes.setColor(0.08f,0.62f,0.92f,0.95f);shapes.rect(0,h-3f*s,w,3f*s);
+        shapes.setColor(0.04f,0.16f,0.24f,0.92f);
+        shapes.rect(w*0.025f,20f*s,w*0.22f,64f*s);shapes.rect(w*0.39f,20f*s,w*0.22f,64f*s);shapes.rect(w*0.755f,20f*s,w*0.22f,64f*s);
         shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,82f*s,fuelWidth,6f*s);
-        shapes.setColor(fuel>35f?new Color(0.22f,0.88f,0.46f,1f):new Color(1f,0.28f,0.18f,1f));shapes.rect(w*0.39f,82f*s,fuelWidth*(fuel/100f),6f*s);
+        shapes.setColor(fuel>35f?new Color(0.22f,0.88f,0.46f,1f):new Color(1f,0.28f,0.18f,1f));
+        shapes.rect(w*0.39f,82f*s,fuelWidth*(fuel/100f),6f*s);
         shapes.end();
-        font.getData().setScale(0.72f*s);font.setColor(new Color(0.70f,0.88f,0.96f,1f));font.draw(batch,"FUEL "+(int)fuel+"%",w*0.39f,98f*s);
-        font.getData().setScale(1.02f*s); font.setColor(Color.WHITE); font.draw(batch,"BRAKE",w*0.105f,54f*s); font.draw(batch,"ABILITY",w*0.475f,54f*s); font.draw(batch,"THROTTLE",w*0.825f,54f*s);
+
+        batch.setShader(null);batch.setProjectionMatrix(ui);batch.begin();
+        font.getData().setScale(1.12f*s);font.setColor(Color.WHITE);
+        font.draw(batch,vehicle.spec.name,w*0.035f,h-30f*s);
+        font.draw(batch,String.format("%03.0f KM/H",speed),w*0.28f,h-30f*s);
+        font.draw(batch,"TILT "+(int)(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees)+" DEG",w*0.49f,h-30f*s);
+        font.draw(batch,"ABILITY "+(int)(abilityCharge*100)+"%",w*0.68f,h-30f*s);
+        font.draw(batch,"PAUSE",w*0.87f,h-30f*s);
+        font.getData().setScale(0.88f*s);font.setColor(new Color(0.58f,0.82f,0.96f,1f));
+        font.draw(batch,"DIST "+(int)getRunDistance()+" m",w*0.035f,h-62f*s);
+        font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
+        if(flips>0)font.draw(batch,"FLIPS x"+flips,w*0.49f,h-62f*s);
+        if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.68f,h-62f*s);
+        font.getData().setScale(0.72f*s);font.setColor(new Color(0.70f,0.88f,0.96f,1f));
+        font.draw(batch,"FUEL "+(int)fuel+"%",w*0.39f,98f*s);
+        font.getData().setScale(1.02f*s);font.setColor(Color.WHITE);
+        font.draw(batch,"BRAKE",w*0.105f,54f*s);font.draw(batch,"ABILITY",w*0.475f,54f*s);font.draw(batch,"THROTTLE",w*0.825f,54f*s);
         batch.end();
     }
-
     private void renderOverlay(String title,String subtitle){
         final float w=Gdx.graphics.getWidth(), h=Gdx.graphics.getHeight(); final float s=Math.max(0.85f,h/720f);
         Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h);
