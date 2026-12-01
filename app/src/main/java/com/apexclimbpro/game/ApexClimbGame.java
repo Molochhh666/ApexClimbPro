@@ -106,7 +106,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         createTerrain(); createProps();
         vehicle=createVehicle(selectedSpec,1.8f,2.2f); if(mode==Mode.HAZARD)createHazard();
         if(mode==Mode.RIVAL)rival=createVehicle(catalog.vehicles.get(5),-1.6f,2.6f);else rival=null;
-        rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.45f,0.48f,0.58f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
+        rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.17f,0.19f,0.25f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
         headlight=new ConeLight(rayHandler,96,new Color(0.72f,0.88f,1f,0.76f),22f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,0f,28f);headlight.setSoft(true);headlight.setSoftnessLength(2.2f);
         underglow=new PointLight(rayHandler,48,new Color(0.08f,0.72f,1f,0.72f),4f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y-0.4f);underglow.setSoft(true);
         brakeLight=new PointLight(rayHandler,24,new Color(1f,0.12f,0.08f,0.5f),2.5f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y);brakeLight.setSoft(true);
@@ -137,8 +137,20 @@ public final class ApexClimbGame extends ApplicationAdapter {
         Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));
         BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);bd.allowSleep=false;bd.linearDamping=0.06f;bd.angularDamping=0.42f;bd.bullet=true;v.chassis=world.createBody(bd);
         PolygonShape box=new PolygonShape();box.setAsBox(spec.bodyWidth*0.5f,spec.bodyHeight*0.5f);FixtureDef chassisFd=new FixtureDef();chassisFd.shape=box;chassisFd.density=2.1f*spec.massScale;chassisFd.friction=0.55f;chassisFd.restitution=0.05f;v.chassis.createFixture(chassisFd);box.dispose();v.chassis.setUserData("chassis");
-        int count=spec.wheelCount>=6?3:(spec.wheelCount>=4?2:1);
-        for(int i=0;i<count;i++){for(int side=0;side<2;side++){float wx=x+(i-(count-1)*0.5f)*spec.bodyWidth*0.36f;float wy=y-spec.bodyHeight*0.5f-spec.wheelRadius*0.70f+tuneHeight;BodyDef wd=new BodyDef();wd.type=BodyDef.BodyType.DynamicBody;wd.position.set(wx,wy);wd.allowSleep=false;wd.angularDamping=0.25f;Body wheel=world.createBody(wd);CircleShape circle=new CircleShape();circle.setRadius(spec.wheelRadius);FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;wheel.createFixture(wfd);circle.dispose();wheel.setUserData("wheel");WheelJointDef wjd=new WheelJointDef();wjd.initialize(v.chassis,wheel,new Vector2(wx,wy),new Vector2(0,1));wjd.frequencyHz=Math.max(1f,spec.suspensionFrequency*upgradeSuspension*tuneStiffness);wjd.dampingRatio=spec.dampingRatio;wjd.enableMotor=true;wjd.motorSpeed=0;wjd.maxMotorTorque=spec.engineTorque*upgradeEngine*3.2f;Joint joint=world.createJoint(wjd);v.wheels.add(wheel);v.joints.add(joint);}}
+        int wheelCount=Math.max(2,Math.min(6,spec.wheelCount));
+        float wheelSpacing=spec.bodyWidth*(wheelCount>=6?0.28f:(wheelCount>=4?0.36f:0.65f));
+        for(int i=0;i<wheelCount;i++){
+            float wx=x+(i-(wheelCount-1)*0.5f)*wheelSpacing;
+            float wy=y-spec.bodyHeight*0.5f-spec.wheelRadius*0.70f+tuneHeight;
+            BodyDef wd=new BodyDef();wd.type=BodyDef.BodyType.DynamicBody;wd.position.set(wx,wy);wd.allowSleep=false;wd.angularDamping=0.25f;
+            Body wheel=world.createBody(wd);CircleShape circle=new CircleShape();circle.setRadius(spec.wheelRadius);
+            FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;
+            wheel.createFixture(wfd);circle.dispose();wheel.setUserData("wheel");
+            WheelJointDef wjd=new WheelJointDef();wjd.initialize(v.chassis,wheel,new Vector2(wx,wy),new Vector2(0,1));
+            wjd.frequencyHz=Math.max(1f,spec.suspensionFrequency*upgradeSuspension*tuneStiffness);wjd.dampingRatio=spec.dampingRatio;
+            wjd.enableMotor=true;wjd.motorSpeed=0;wjd.maxMotorTorque=spec.engineTorque*upgradeEngine*3.2f;
+            Joint joint=world.createJoint(wjd);v.wheels.add(wheel);v.joints.add(joint);
+        }
         // Ragdoll driver: torso and helmet are distinct rigid bodies with spring-return revolute joints.
         BodyDef td=new BodyDef();td.type=BodyDef.BodyType.DynamicBody;td.position.set(x,y+spec.bodyHeight*0.62f);td.linearDamping=0.25f;v.torso=world.createBody(td);PolygonShape torsoShape=new PolygonShape();torsoShape.setAsBox(0.16f,0.29f);FixtureDef tfd=new FixtureDef();tfd.shape=torsoShape;tfd.density=0.28f;tfd.filter.groupIndex=-2;v.torso.createFixture(tfd);torsoShape.dispose();v.torso.setUserData("driverTorso");
         BodyDef hd=new BodyDef();hd.type=BodyDef.BodyType.DynamicBody;hd.position.set(x,y+spec.bodyHeight*0.62f+0.42f);hd.linearDamping=0.18f;hd.bullet=true;v.head=world.createBody(hd);CircleShape hs=new CircleShape();hs.setRadius(0.20f);FixtureDef hfd=new FixtureDef();hfd.shape=hs;hfd.density=0.12f;hfd.filter.groupIndex=-2;v.head.createFixture(hfd);hs.dispose();v.head.setUserData("driverHead");
@@ -159,6 +171,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(screen!=Screen.PLAYING){return;}
         float nx=x/(float)Gdx.graphics.getWidth();
         float ny=1f-y/(float)Gdx.graphics.getHeight();
+        // Release the pointer's previous control before assigning the newly touched zone.
+        releaseTouchControl(pointer);
         // Keep button hit areas slightly larger than the visible buttons for reliable touch input.
         if(ny>0.30f){return;}
         if(nx<0.34f){brakePointer=pointer;brake=true;}
@@ -184,28 +198,32 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
         updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
         renderWorld();renderLighting(dt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
-        if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume   •   Left: menu   •   Right: restart");
-        if(screen==Screen.CRASHED)renderOverlay("WIPEOUT","Tap left for garage/menu   •   Tap right to retry");
+        if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume    |    Left: menu    |    Right: restart");
+        if(screen==Screen.CRASHED)renderOverlay("WIPEOUT","Tap left for garage/menu    |    Tap right to retry");
     }
 
     private void updateGame(float dt,float realDt){
         runTime+=realDt;dayCycle+=realDt*0.025f;abilityCooldown=Math.max(0,abilityCooldown-dt);if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
-        float motor=(accelerate?1f:0f)-(brake?0.55f:0f);
+        float motor=accelerate?1f:0f;
         float torque=vehicle.spec.engineTorque*upgradeEngine*7.0f*(1f+boostTimer*0.8f);
         // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
         for(Joint j:vehicle.joints)if(j instanceof WheelJoint){
             WheelJoint w=(WheelJoint)j;
-            w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:motor<0?vehicle.spec.topSpeed*0.55f:0f);
+            w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:0f);
             w.setMaxMotorTorque(torque);
         }
-        // Independent chassis traction keeps touch throttle responsive even on low-grip terrain.
-        float vx=vehicle.chassis.getLinearVelocity().x;
+        // Arcade traction is applied along the vehicle's forward axis, so hills affect the drive.
+        Vector2 velocity=vehicle.chassis.getLinearVelocity();
+        float vx=velocity.x;
         if(accelerate && vx<vehicle.spec.topSpeed*1.35f){
             float traction=vehicle.spec.engineTorque*2.2f*upgradeEngine;
-            vehicle.chassis.applyForceToCenter(new Vector2(traction,0f),true);
+            float angle=vehicle.chassis.getAngle();
+            vehicle.chassis.applyForceToCenter(new Vector2(MathUtils.cos(angle),MathUtils.sin(angle)).scl(traction),true);
         }
-        if(brake && vx>0.05f){
-            vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(90f,vx*18f),0f),true);
+        // Brake force opposes the actual velocity, including downhill and reverse motion.
+        if(brake && velocity.len2()>0.04f){
+            Vector2 brakeForce=velocity.cpy().nor().scl(-Math.min(90f,velocity.len()*18f));
+            vehicle.chassis.applyForceToCenter(brakeForce,true);
         }
         if(rival!=null){float rMotor=1f;for(Joint j:rival.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(-rival.spec.topSpeed*0.82f);w.setMaxMotorTorque(rival.spec.engineTorque*2.6f);}}
         boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,new Vector2(camera.position.x,camera.position.y));
@@ -224,9 +242,30 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void activateAbility(){abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);abilityCharge=0;String a=vehicle.spec.ability.toLowerCase();
         if(a.contains("grip")||a.contains("anchor")||a.contains("claw")){superGrip=true;boostTimer=2.4f;}else if(a.contains("jump")||a.contains("hop")||a.contains("leap")||a.contains("kick")){vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,vehicle.spec.engineTorque*0.18f),vehicle.chassis.getWorldCenter(),true);}else if(a.contains("cannon")||a.contains("blast")||a.contains("recoil")){vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.22f,2.5f),vehicle.chassis.getWorldCenter(),true);}else{boostTimer=2.6f;vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.10f,0.45f),vehicle.chassis.getWorldCenter(),true);}audio.play("turbo_hiss");}
 
-    private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,1f+Math.min(0.22f,speed*0.012f),dt*1.8f);camera.up.set(0,1,0);camera.rotate(-vehicle.chassis.getAngle()*0.045f,0,0,1);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
+    private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,1f+Math.min(0.22f,speed*0.012f),dt*1.8f);float cameraRoll=-vehicle.chassis.getAngle()*0.045f;camera.up.set(-MathUtils.sin(cameraRoll),MathUtils.cos(cameraRoll),0f);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
 
-    private void renderBackdrop(){Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);batch.setProjectionMatrix(camera.combined);batch.begin();for(int i=0;i<6;i++){batch.setColor(1,1,1,0.94f);batch.draw(backgrounds[i],-18f+i*0.08f,-6f+i*0.2f,40f,24f);}batch.setColor(1,1,1,1);batch.end();}
+    private void drawParallaxBackground(boolean followCamera){
+        float viewWidth=camera.viewportWidth*camera.zoom;
+        float viewHeight=camera.viewportHeight*camera.zoom;
+        float bgWidth=Math.max(viewWidth,viewHeight*2f)*1.10f;
+        float bgHeight=bgWidth*0.5f;
+        for(int i=0;i<6;i++){
+            float parallax=followCamera?(0.018f+i*0.026f):0f;
+            float x=camera.position.x*parallax-bgWidth*0.5f;
+            float y=camera.position.y*(followCamera?(0.025f+i*0.008f):0f)-bgHeight*0.5f+i*0.035f;
+            float alpha=i==0?0.88f:0.96f;
+            batch.setColor(1f,1f,1f,alpha);
+            batch.draw(backgrounds[i],x,y,bgWidth,bgHeight);
+        }
+        batch.setColor(Color.WHITE);
+    }
+    private void renderBackdrop(){
+        Gdx.gl.glClearColor(0.015f,0.025f,0.045f,1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        batch.setProjectionMatrix(camera.combined);batch.setShader(null);batch.begin();
+        drawParallaxBackground(false);
+        batch.end();
+    }
     private void renderMenu(){
         final float w=Gdx.graphics.getWidth(), h=Gdx.graphics.getHeight();
         final float s=Math.max(0.85f,h/720f);
@@ -242,14 +281,14 @@ public final class ApexClimbGame extends ApplicationAdapter {
         shapes.end();
         batch.setShader(null); batch.setProjectionMatrix(ui); batch.begin();
         font.getData().setScale(2.15f*s); font.setColor(Color.WHITE); font.draw(batch,"APEX CLIMB PRO",w*0.075f,h*0.885f);
-        font.getData().setScale(1.0f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"PHYSICS  •  STUNTS  •  OFF-ROAD",w*0.078f,h*0.815f);
+        font.getData().setScale(1.0f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"PHYSICS   |   STUNTS   |   OFF-ROAD",w*0.078f,h*0.815f);
         String[] modes={"ENDLESS","GHOST TRIAL","AI RIVAL","HAZARD","STUNT"}; font.getData().setScale(0.88f*s);
         for(int i=0;i<modes.length;i++){font.setColor(i==mode.ordinal()?Color.WHITE:new Color(0.72f,0.84f,0.94f,1f));font.draw(batch,modes[i],w*(0.078f+i*0.177f),h*0.695f);}
         font.getData().setScale(1.38f*s); font.setColor(Color.WHITE); font.draw(batch,"START RUN",w*0.085f,h*0.505f);
-        font.getData().setScale(0.96f*s); font.setColor(new Color(0.77f,0.87f,0.96f,1f)); font.draw(batch,"30 VEHICLES  •  70 TRACKS  •  PHYSICS STUNTS",w*0.075f,h*0.42f);
+        font.getData().setScale(0.96f*s); font.setColor(new Color(0.77f,0.87f,0.96f,1f)); font.draw(batch,"30 VEHICLES   |   70 TRACKS   |   PHYSICS STUNTS",w*0.075f,h*0.42f);
         font.getData().setScale(1.12f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"GARAGE",w*0.085f,h*0.335f); font.draw(batch,"CHANGE TRACK",w*0.55f,h*0.335f);
         font.getData().setScale(0.96f*s); font.setColor(Color.WHITE); font.draw(batch,"Select and tune your ride",w*0.085f,h*0.275f); font.draw(batch,"Current: "+track.name,w*0.55f,h*0.275f);
-        font.getData().setScale(0.88f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above  •  Start in the center  •  Garage / track below",w*0.075f,h*0.115f);
+        font.getData().setScale(0.88f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
         batch.end(); if(screen==Screen.GARAGE)renderGarage();
     }
 
@@ -264,21 +303,21 @@ public final class ApexClimbGame extends ApplicationAdapter {
         for(int i=0;i<5;i++){shapes.setColor(0.025f,0.11f,0.18f,1f);shapes.rect(w*0.07f,h*(0.41f-i*0.073f),w*0.86f,h*0.055f);} shapes.end();
         batch.setShader(null); batch.setProjectionMatrix(ui); batch.begin();
         font.getData().setScale(2.0f*s); font.setColor(Color.WHITE); font.draw(batch,"PRO GARAGE",w*0.075f,h*0.91f);
-        font.getData().setScale(1.18f*s); font.setColor(new Color(0.48f,0.85f,1f,1f)); font.draw(batch,selectedSpec.name+"  •  "+selectedSpec.vehicleClass,w*0.08f,h*0.79f);
+        font.getData().setScale(1.18f*s); font.setColor(new Color(0.48f,0.85f,1f,1f)); font.draw(batch,selectedSpec.name+"   |   "+selectedSpec.vehicleClass,w*0.08f,h*0.79f);
         font.getData().setScale(0.9f*s); font.setColor(Color.WHITE);
         font.draw(batch,"TUNING",w*0.085f,h*0.60f); font.draw(batch,"SUSPENSION",w*0.085f,h*0.455f); font.draw(batch,"ENGINE",w*0.085f,h*0.382f); font.draw(batch,"TIRES",w*0.085f,h*0.309f); font.draw(batch,"SPECIAL",w*0.085f,h*0.236f); font.draw(batch,"ROLL CAGE",w*0.085f,h*0.163f);
         font.setColor(new Color(0.70f,0.83f,0.94f,1f));
         font.draw(batch,"Stiffness "+String.format("%.2f",tuneStiffness)+"   Ride "+String.format("%.2f",tuneHeight)+"   Grip "+String.format("%.2f",tuneGrip),w*0.36f,h*0.60f);
-        font.draw(batch,"Level "+upgradeSuspension+"   •   tap row to upgrade",w*0.36f,h*0.455f); font.draw(batch,"Level "+upgradeEngine+"   •   tap row to upgrade",w*0.36f,h*0.382f); font.draw(batch,"Level "+upgradeTires+"   •   tap row to upgrade",w*0.36f,h*0.309f); font.draw(batch,"Level "+upgradeAbility+"   •   "+selectedSpec.ability,w*0.36f,h*0.236f); font.draw(batch,"Level "+upgradeCage+"   •   tap row to upgrade",w*0.36f,h*0.163f);
+        font.draw(batch,"Level "+upgradeSuspension+"    |    tap row to upgrade",w*0.36f,h*0.455f); font.draw(batch,"Level "+upgradeEngine+"    |    tap row to upgrade",w*0.36f,h*0.382f); font.draw(batch,"Level "+upgradeTires+"    |    tap row to upgrade",w*0.36f,h*0.309f); font.draw(batch,"Level "+upgradeAbility+"    |    "+selectedSpec.ability,w*0.36f,h*0.236f); font.draw(batch,"Level "+upgradeCage+"    |    tap row to upgrade",w*0.36f,h*0.163f);
         font.getData().setScale(0.96f*s); font.setColor(new Color(0.45f,0.84f,1f,1f)); font.draw(batch,"COINS  "+coins,w*0.74f,h*0.79f);
-        font.getData().setScale(0.8f*s); font.setColor(Color.WHITE); font.draw(batch,"◀ PREVIOUS",w*0.075f,h*0.095f); font.draw(batch,"NEXT ▶",w*0.79f,h*0.095f); font.draw(batch,"TAP BOTTOM-CENTER TO RETURN",w*0.38f,h*0.095f);
+        font.getData().setScale(0.8f*s); font.setColor(Color.WHITE); font.draw(batch," PREVIOUS",w*0.075f,h*0.095f); font.draw(batch,"NEXT ",w*0.79f,h*0.095f); font.draw(batch,"TAP BOTTOM-CENTER TO RETURN",w*0.38f,h*0.095f);
         batch.end();
     }
 
     private void renderWorld(){
         int biomeIndex=Math.min(9,Math.max(0,track.id-1)/7);
         batch.setProjectionMatrix(camera.combined);if(vignetteShader!=null&&vignetteShader.isCompiled()){batch.setShader(vignetteShader);vignetteShader.bind();vignetteShader.setUniformf("u_resolution",Gdx.graphics.getWidth(),Gdx.graphics.getHeight());vignetteShader.setUniformf("u_speed",vehicle.chassis.getLinearVelocity().len()*PPM);vignetteShader.setUniformf("u_time",elapsed);vignetteShader.setUniformf("u_biomeTint",0.82f+biomeIndex*0.02f,0.92f,1.0f-biomeIndex*0.025f);}
-        batch.begin();for(int i=0;i<6;i++){batch.setColor(1,1,1,0.92f);batch.draw(backgrounds[i],camera.position.x*(0.08f+i*0.035f)-18f,camera.position.y*(0.03f+i*0.02f)-3f,42f,22f);}batch.setColor(Color.WHITE);
+        batch.begin();drawParallaxBackground(true);
         Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];int start=Math.max(0,(int)((camera.position.x-22+24)/1.7f));int end=Math.min(terrainPoints.size()-1,(int)((camera.position.x+28+24)/1.7f));
         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
         for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
@@ -293,7 +332,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.18f,h=v.spec.bodyHeight*1.15f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
         for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius;b.draw(tire,wp.x-r,wp.y-r,r*2,r*2);}b.setColor(Color.WHITE);b.draw(driverSuit,v.torso.getPosition().x-0.20f,v.torso.getPosition().y-0.30f,0.40f,0.62f);b.setColor(new Color(0.78f,0.9f,1f,1));b.draw(helmet,v.head.getPosition().x-0.25f,v.head.getPosition().y-0.19f,0.5f,0.38f);
         b.setColor(new Color(0.16f,0.2f,0.28f,0.95f));for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}b.setColor(Color.WHITE);}
-    private void renderLighting(float dt){if(rayHandler==null)return;Vector2 p=vehicle.chassis.getPosition();float dir=MathUtils.cos(vehicle.chassis.getAngle());headlight.setPosition(p.x,p.y+0.1f);headlight.setDirection(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);underglow.setPosition(p.x,p.y-0.42f);brakeLight.setPosition(p.x-0.65f,p.y-0.05f);brakeLight.setActive(brake);float night=0.35f+0.45f*(0.5f+0.5f*MathUtils.sin(dayCycle));rayHandler.setAmbientLight(0.30f+0.26f*(1-night),0.34f+0.27f*(1-night),0.48f+0.30f*(1-night),1f);rayHandler.setCombinedMatrix(camera);rayHandler.updateAndRender();}
+    private void renderLighting(float dt){if(rayHandler==null)return;Vector2 p=vehicle.chassis.getPosition();float dir=MathUtils.cos(vehicle.chassis.getAngle());headlight.setPosition(p.x,p.y+0.1f);headlight.setDirection(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);underglow.setPosition(p.x,p.y-0.42f);brakeLight.setPosition(p.x-0.65f,p.y-0.05f);brakeLight.setActive(brake);float night=0.35f+0.45f*(0.5f+0.5f*MathUtils.sin(dayCycle));rayHandler.setAmbientLight(0.14f+0.13f*(1-night),0.16f+0.14f*(1-night),0.22f+0.18f*(1-night),1f);rayHandler.setCombinedMatrix(camera);rayHandler.updateAndRender();}
 
     private void renderHud(){
         final float w=Gdx.graphics.getWidth(), h=Gdx.graphics.getHeight(); final float s=Math.max(0.85f,h/720f);
@@ -305,7 +344,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.setShader(null); batch.setProjectionMatrix(ui); batch.begin();
         font.getData().setScale(1.12f*s); font.setColor(Color.WHITE);
         font.draw(batch,vehicle.spec.name,w*0.035f,h-30f*s); font.draw(batch,String.format("%03.0f KM/H",speed),w*0.28f,h-30f*s);
-        font.draw(batch,"TILT "+(int)(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees)+"°",w*0.49f,h-30f*s); font.draw(batch,"ABILITY "+(int)(abilityCharge*100)+"%",w*0.68f,h-30f*s); font.draw(batch,"PAUSE Ⅱ",w*0.87f,h-30f*s);
+        font.draw(batch,"TILT "+(int)(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees)+" DEG",w*0.49f,h-30f*s); font.draw(batch,"ABILITY "+(int)(abilityCharge*100)+"%",w*0.68f,h-30f*s); font.draw(batch,"PAUSE ",w*0.87f,h-30f*s);
         font.getData().setScale(0.88f*s); font.setColor(new Color(0.58f,0.82f,0.96f,1f));
         font.draw(batch,"DIST "+(int)vehicle.chassis.getPosition().x+" m",w*0.035f,h-62f*s); font.draw(batch,"COINS "+coins,w*0.28f,h-62f*s);
         if(flips>0)font.draw(batch,"FLIPS x"+flips,w*0.49f,h-62f*s); if(combo>1)font.draw(batch,"COMBO x"+(int)combo,w*0.68f,h-62f*s);
