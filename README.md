@@ -10,7 +10,7 @@ A landscape Android physics-driving game built with LibGDX 1.12.1, Box2D and Box
 - Five play modes: Endless Adventure, Ghost Trial, AI Rival Race, Hazard Escape and Stunt Arena. Each mode has a distinct completion or failure condition.
 - Fuel consumption and pickups, collectible coins and power-ups, destructible crates/glass, rocks and track hazards that can affect vehicle physics.
 - Garage progression with vehicle unlocks, per-vehicle engine/suspension/tyre/ability/roll-cage upgrades and per-car tuning. Garage progress, currency and best distance are stored on device.
-- Ghost Trial stores a best run locally for later comparisons. Vehicle preview, telemetry HUD, engine audio, weather particles, parallax backgrounds and biome scenery are included.
+- Ghost Trial stores a best run locally for later comparisons. A rotating offline daily contract tracks distance, collected coins or flips and awards a one-time coin bonus when completed. Vehicle preview, telemetry HUD, engine audio, weather particles, parallax backgrounds and biome scenery are included.
 
 ## Touch controls
 

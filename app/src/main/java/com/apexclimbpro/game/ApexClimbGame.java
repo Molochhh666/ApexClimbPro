@@ -30,6 +30,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.IdentityHashMap;
+import java.util.Calendar;
 
 public final class ApexClimbGame extends ApplicationAdapter {
     private static final float PPM=32f, STEP=1f/60f;
@@ -46,6 +47,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private enum Mode { ENDLESS, GHOST, RIVAL, HAZARD, STUNT } private Mode mode=Mode.ENDLESS;
     private int vehicleIndex=0,trackIndex=0,coins=1800,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
+    private int dailyDayKey=0,dailyMissionIndex=0,dailyProgress=0,dailyDistanceCheckpoint=0;
+    private boolean dailyRewardClaimed=false;
     private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f,hazardGripMultiplier=1f;
     private float gravityFlipTimer=0f,superGripTimer=0f,driftTimer=0f;
     private String crashReason="WIPEOUT";
@@ -63,6 +66,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         Box2D.init(); Gdx.graphics.setVSync(true); batch=new SpriteBatch(); shapes=new ShapeRenderer(); camera=new OrthographicCamera(); camera.setToOrtho(false, Gdx.graphics.getWidth()/PPM, Gdx.graphics.getHeight()/PPM);
         font=new BitmapFont(); font.getData().setScale(0.72f); prefs=Gdx.app.getPreferences("apex-climb-pro");
         coins=prefs.getInteger("coins",1800); bestDistance=prefs.getFloat("best_distance",0f);
+        loadDailyChallenge();
         vehicleIndex=MathUtils.clamp(prefs.getInteger("vehicle_index",0),0,29);
         trackIndex=MathUtils.clamp(prefs.getInteger("track_index",0),0,69);
         upgradeEngine=prefs.getInteger("upgrade_engine",1);upgradeSuspension=prefs.getInteger("upgrade_suspension",1);
@@ -139,6 +143,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
                     if(!"collectedCoin".equals(coin.getUserData())){
                         coin.setUserData("collectedCoin");pendingDeactivate.add(coin);
                         int value=doubleCoins?20:10;coins+=value;runCoins+=value;audio.play("coin_chime");
+                        if(dailyMissionIndex==1)addDailyProgress(value);
                     }
                 }
                 if(("fuel".equals(a)&&isPlayerVehicleBody(bodyB))||("fuel".equals(b)&&isPlayerVehicleBody(bodyA))){
@@ -447,10 +452,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
         return spec!=null&&(spec.unlockedByDefault||prefs.getBoolean("vehicle_unlocked_"+spec.id,false));
     }
     private void startRun(){
+        ensureDailyChallenge();
         if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
-        fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
+        fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;dailyDistanceCheckpoint=0;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
         gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;
         previousGhost.clear();
@@ -461,6 +467,51 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
         releaseTouchControls();buildWorld();
+    }
+    private int currentDayKey(){
+        Calendar calendar=Calendar.getInstance();
+        return calendar.get(Calendar.YEAR)*1000+calendar.get(Calendar.DAY_OF_YEAR);
+    }
+    private int dailyGoal(){return dailyMissionIndex==0?1000:(dailyMissionIndex==1?60:5);}
+    private int dailyReward(){return dailyMissionIndex==0?500:(dailyMissionIndex==1?400:750);}
+    private String dailyMissionName(){
+        switch(dailyMissionIndex){
+            case 1:return "COLLECT 60 COINS";
+            case 2:return "LAND 5 FLIPS";
+            default:return "DRIVE 1,000 m";
+        }
+    }
+    private void loadDailyChallenge(){
+        int today=currentDayKey();
+        dailyDayKey=prefs.getInteger("daily_day",0);
+        if(dailyDayKey!=today){
+            dailyDayKey=today;dailyMissionIndex=Math.floorMod(today,3);dailyProgress=0;dailyRewardClaimed=false;
+            prefs.putInteger("daily_day",dailyDayKey);prefs.putInteger("daily_mission",dailyMissionIndex);
+            prefs.putInteger("daily_progress",0);prefs.putBoolean("daily_claimed",false);prefs.flush();
+        }else{
+            dailyMissionIndex=Math.floorMod(prefs.getInteger("daily_mission",Math.floorMod(today,3)),3);
+            dailyProgress=Math.max(0,prefs.getInteger("daily_progress",0));
+            dailyRewardClaimed=prefs.getBoolean("daily_claimed",false);
+        }
+    }
+    private void ensureDailyChallenge(){if(dailyDayKey!=currentDayKey())loadDailyChallenge();}
+    private void addDailyProgress(int amount){
+        if(amount<=0)return;
+        ensureDailyChallenge();
+        if(dailyRewardClaimed)return;
+        dailyProgress=Math.min(dailyGoal(),dailyProgress+amount);
+        if(dailyProgress>=dailyGoal()){
+            dailyRewardClaimed=true;coins+=dailyReward();
+            if(audio!=null)audio.play("stunt_fanfare");
+        }
+        prefs.putInteger("daily_progress",dailyProgress);
+        prefs.putBoolean("daily_claimed",dailyRewardClaimed);
+        prefs.putInteger("coins",coins);prefs.flush();
+    }
+    private String dailyChallengeStatus(){
+        ensureDailyChallenge();
+        return dailyRewardClaimed?"DAILY COMPLETE  |  +"+dailyReward()+" COINS":
+            "DAILY: "+dailyMissionName()+"  "+dailyProgress+"/"+dailyGoal()+"  |  REWARD "+dailyReward();
     }
     private void loadGhostFrames(String encoded){
         try{
@@ -618,7 +669,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(!isVehicleGrounded()){airTime+=dt;}
         else if(airTime>0.8f){int gained=(int)(airTime/0.75f);stuntScore+=gained*125*combo;combo=Math.min(5f,combo+0.5f);comboTimer=2.8f;audio.play("stunt_fanfare");airTime=0;}
         else airTime=0;
-        float angle=vehicle.chassis.getAngle();float delta=MathUtils.atan2(MathUtils.sin(angle-previousAngle),MathUtils.cos(angle-previousAngle));angleAccum+=delta;previousAngle=angle;if(Math.abs(angleAccum)>MathUtils.PI*2f){flips++;angleAccum=0;combo=Math.min(6f,combo+0.8f);stuntScore+=400*combo;audio.play("stunt_fanfare");}
+        float angle=vehicle.chassis.getAngle();float delta=MathUtils.atan2(MathUtils.sin(angle-previousAngle),MathUtils.cos(angle-previousAngle));angleAccum+=delta;previousAngle=angle;if(Math.abs(angleAccum)>MathUtils.PI*2f){flips++;angleAccum=0;combo=Math.min(6f,combo+0.8f);stuntScore+=400*combo;audio.play("stunt_fanfare");if(dailyMissionIndex==2)addDailyProgress(1);}
         comboTimer=Math.max(0,comboTimer-realDt);if(comboTimer==0)combo=1;
         if(mode==Mode.HAZARD&&hazardBody!=null){
             float gap=vehicle.chassis.getPosition().x-hazardBody.getPosition().x;
@@ -633,6 +684,10 @@ public final class ApexClimbGame extends ApplicationAdapter {
         for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())
             fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(driftTimer>0f?0.52f:1f)*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
         float x=vehicle.chassis.getPosition().x;
+        int distanceCheckpoint=Math.max(0,((int)getRunDistance()/10)*10);
+        if(dailyMissionIndex==0&&distanceCheckpoint>dailyDistanceCheckpoint){
+            int gained=distanceCheckpoint-dailyDistanceCheckpoint;dailyDistanceCheckpoint=distanceCheckpoint;addDailyProgress(gained);
+        }
         if(x-lastX>100f){coins+=10;runCoins+=10;saveProgress();lastX=x;}
         speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
         if(vehicle.chassis.getPosition().y<-7f){crash("VEHICLE LOST");return;}
@@ -803,7 +858,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
          font.getData().setScale(0.82f*s);font.setColor(new Color(0.62f,0.84f,0.98f,1f));font.draw(batch,getModeObjective(),w*0.075f,h*0.385f);
         font.getData().setScale(1.12f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"GARAGE",w*0.085f,h*0.335f); font.draw(batch,"CHANGE TRACK",w*0.55f,h*0.335f);
         font.getData().setScale(0.96f*s); font.setColor(Color.WHITE); font.draw(batch,"Select and tune your ride",w*0.085f,h*0.275f); font.draw(batch,"Current: "+track.name,w*0.55f,h*0.275f);
-        font.getData().setScale(0.88f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
+        font.getData().setScale(0.78f*s);font.setColor(new Color(1f,0.78f,0.38f,1f));font.draw(batch,dailyChallengeStatus(),w*0.075f,h*0.165f);
+        font.getData().setScale(0.78f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
         renderVehiclePreview(batch,w*0.80f,h*0.77f,w*0.27f,h*0.15f);
         batch.end(); if(screen==Screen.GARAGE)renderGarage();
     }
