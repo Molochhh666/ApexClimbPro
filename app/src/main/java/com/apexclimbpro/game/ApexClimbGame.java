@@ -142,30 +142,122 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void createTerrain(){
-        terrainPoints.clear(); java.util.Random r=new java.util.Random(track.seed);
-        float x=-24f; for(int i=0;i<250;i++){float nx=x+i*1.7f;float base=1.2f+(float)Math.sin((i+track.seed%17)*0.20f)*0.85f+(float)Math.sin(i*0.047f)*1.6f;
-            if(track.profile.equals("climbing"))base+=i*0.009f; if(track.profile.equals("downhill"))base-=i*0.006f; if(track.profile.equals("big-air"))base+=(i%34<8?Math.sin((i%34)/8f*Math.PI)*2.2f:0); if(track.profile.equals("stepped"))base+=Math.floor(i/12f)*0.13f;
-            terrainPoints.add(new Vector2(nx,base));}
-        BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;terrainBody=world.createBody(bd);ChainShape chain=new ChainShape();Vector2[] verts=terrainPoints.toArray(new Vector2[0]);chain.createChain(verts);FixtureDef fd=new FixtureDef();fd.shape=chain;fd.friction=track.friction;fd.restitution=0.05f;terrainBody.createFixture(fd);chain.dispose();terrainBody.setUserData("terrain");
+        terrainPoints.clear();
+        java.util.Random random=new java.util.Random(track.seed);
+        float x=-24f;
+        float difficulty=0.90f+track.id*0.004f;
+        for(int i=0;i<250;i++){
+            float phase=i*0.17f+(track.seed%997)*0.013f;
+            float broad=(float)Math.sin(phase*0.34f)*1.22f;
+            float medium=(float)Math.sin(phase)*0.58f;
+            float detail=(float)Math.sin(phase*2.7f)*0.16f;
+            float base=1.25f+broad+medium+detail;
+            if(i<8)base=1.1f+(float)Math.sin(i*0.16f)*0.12f;
+            if(track.profile.equals("climbing"))base+=Math.max(0,i-8)*0.018f+(float)Math.sin(i*0.11f)*0.34f;
+            else if(track.profile.equals("downhill"))base-=Math.max(0,i-8)*0.014f+(float)Math.sin(i*0.12f)*0.30f;
+            else if(track.profile.equals("big-air")){
+                int segment=i%42;
+                float ramp=segment<17?segment/17f:(segment<23?1f-(segment-17)/6f:0f);
+                base+=ramp*2.7f;
+            }else if(track.profile.equals("stepped"))base+=((i/11)%2==0?0f:0.72f)+((i%11)<3?0.18f:0f);
+            else if(track.profile.equals("technical")){
+                base+=(float)Math.sin(i*0.31f)*0.62f+(float)Math.sin(i*0.075f)*0.78f;
+                if(i%38>28&&i%38<34)base-=0.85f;
+            }else if(track.profile.equals("mixed")){
+                base+=(float)Math.sin(i*0.095f)*0.66f+(float)Math.sin(i*0.42f)*0.24f;
+                if(i%57>43&&i%57<49)base+=0.9f;
+            }
+            base+=(random.nextFloat()-0.5f)*0.05f*difficulty;
+            base=MathUtils.clamp(base,-2.8f,8.5f);
+            terrainPoints.add(new Vector2(x+i*1.7f,base));
+        }
+        BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;
+        terrainBody=world.createBody(bd);ChainShape chain=new ChainShape();
+        Vector2[] verts=terrainPoints.toArray(new Vector2[0]);chain.createChain(verts);
+        FixtureDef fd=new FixtureDef();fd.shape=chain;fd.friction=track.friction;fd.restitution=0.05f;
+        terrainBody.createFixture(fd);chain.dispose();terrainBody.setUserData("terrain");
     }
+
     private void createHazard(){BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(vehicle.chassis.getPosition().x-15f,vehicle.chassis.getPosition().y+2.5f);d.bullet=true;d.linearDamping=0.08f;hazardBody=world.createBody(d);CircleShape s=new CircleShape();s.setRadius(1.35f);FixtureDef f=new FixtureDef();f.shape=s;f.density=5.0f;f.friction=0.95f;f.restitution=0.15f;hazardBody.createFixture(f);s.dispose();hazardBody.setUserData("chaseHazard");props.add(hazardBody);}
     private void createProps(){
-        java.util.Random r=new java.util.Random(track.seed*3L);
-        for(int i=0;i<34;i++){float x=12+i*7.5f+r.nextFloat()*2f;float y=getTerrainHeight(x)+0.7f+r.nextFloat()*1.5f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);d.angularDamping=0.15f;Body b=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.35f+r.nextFloat()*0.3f,0.35f+r.nextFloat()*0.35f);FixtureDef f=new FixtureDef();f.shape=sh;f.density=1.2f;f.friction=0.7f;f.restitution=0.08f;b.createFixture(f);sh.dispose();b.setUserData(i%4==0?"glass":"crate");props.add(b);}
-        for(int i=0;i<8;i++){float x=38+i*31f;float y=getTerrainHeight(x)+1.0f;BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);Body rock=world.createBody(bd);CircleShape cs=new CircleShape();cs.setRadius(0.58f+(i%3)*0.14f);FixtureDef rf=new FixtureDef();rf.shape=cs;rf.density=2.7f;rf.friction=0.92f;rf.restitution=0.12f;rock.createFixture(rf);cs.dispose();rock.setUserData("boulder");props.add(rock);}
-        for(int i=0;i<48;i++){float x=10+i*5.2f;float y=getTerrainHeight(x)+1.6f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.KinematicBody;d.position.set(x,y);Body b=world.createBody(d);CircleShape c=new CircleShape();c.setRadius(0.12f);FixtureDef f=new FixtureDef();f.shape=c;f.isSensor=true;b.createFixture(f);c.dispose();b.setUserData("coin");coinBodies.add(b);}
+        java.util.Random random=new java.util.Random(track.seed*3L);
+        int propCount=MathUtils.clamp(18+Math.round(track.propDensity*110f),20,42);
+        for(int i=0;i<propCount;i++){
+            float x=12f+i*(350f/Math.max(1,propCount-1))+random.nextFloat()*1.4f;
+            float y=getTerrainHeight(x)+0.7f+random.nextFloat()*1.5f;
+            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);d.angularDamping=0.15f;
+            Body body=world.createBody(d);PolygonShape shape=new PolygonShape();
+            shape.setAsBox(0.34f+random.nextFloat()*0.32f,0.34f+random.nextFloat()*0.34f);
+            FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.density=1.2f;fixture.friction=0.7f;fixture.restitution=0.08f;
+            body.createFixture(fixture);shape.dispose();body.setUserData(i%5==0?"glass":"crate");props.add(body);
+        }
+        int rockCount=Math.max(5,Math.round(propCount*0.22f));
+        for(int i=0;i<rockCount;i++){
+            float x=35f+i*(315f/Math.max(1,rockCount-1));float y=getTerrainHeight(x)+0.8f;
+            BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);
+            Body rock=world.createBody(bd);CircleShape circle=new CircleShape();circle.setRadius(0.58f+(i%3)*0.14f);
+            FixtureDef rf=new FixtureDef();rf.shape=circle;rf.density=2.7f;rf.friction=0.92f;rf.restitution=0.12f;
+            rock.createFixture(rf);circle.dispose();rock.setUserData("boulder");props.add(rock);
+        }
+        int coinCount=MathUtils.clamp(42+Math.round(track.coinDensity*100f),50,80);
+        for(int i=0;i<coinCount;i++){
+            float x=10f+i*(370f/(float)coinCount);float y=getTerrainHeight(x)+1.5f+((i%5)==2?0.8f:0f);
+            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.KinematicBody;d.position.set(x,y);
+            Body body=world.createBody(d);CircleShape circle=new CircleShape();circle.setRadius(0.12f);
+            FixtureDef fixture=new FixtureDef();fixture.shape=circle;fixture.isSensor=true;body.createFixture(fixture);circle.dispose();
+            body.setUserData("coin");coinBodies.add(body);
+        }
         for(int i=0;i<4;i++){
-            float x=66f+i*88f;float y=getTerrainHeight(x)+1.4f;
+            float x=68f+i*86f,y=getTerrainHeight(x)+1.4f;
             BodyDef fd=new BodyDef();fd.type=BodyDef.BodyType.StaticBody;fd.position.set(x,y);
             Body can=world.createBody(fd);CircleShape cs=new CircleShape();cs.setRadius(0.34f);
-            FixtureDef f=new FixtureDef();f.shape=cs;f.isSensor=true;can.createFixture(f);cs.dispose();
+            FixtureDef fixture=new FixtureDef();fixture.shape=cs;fixture.isSensor=true;can.createFixture(fixture);cs.dispose();
             can.setUserData("fuel");fuelBodies.add(can);props.add(can);
         }
-        String[] powerTypes={"power_magnet","power_shield","power_double","power_grip"};for(int i=0;i<powerTypes.length;i++){float x=54+i*47;float y=getTerrainHeight(x)+1.8f;BodyDef pd=new BodyDef();pd.type=BodyDef.BodyType.StaticBody;pd.position.set(x,y);Body power=world.createBody(pd);CircleShape ps=new CircleShape();ps.setRadius(0.28f);FixtureDef pf=new FixtureDef();pf.shape=ps;pf.isSensor=true;power.createFixture(pf);ps.dispose();power.setUserData(powerTypes[i]);props.add(power);}
-        for(int i=0;i<5;i++){float x=26+i*40;float y=getTerrainHeight(x)+0.35f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.StaticBody;d.position.set(x,y);Body b=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.95f,0.16f);FixtureDef f=new FixtureDef();f.shape=sh;f.isSensor=true;b.createFixture(f);sh.dispose();b.setUserData("boost");props.add(b);}
-        // A short linked suspension bridge is built from dynamic planks and revolute hinges.
-        for(int i=0;i<5;i++){float x=92+i*0.85f;float y=getTerrainHeight(x)+2.3f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);Body plank=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.44f,0.10f);FixtureDef f=new FixtureDef();f.shape=sh;f.density=1.6f;f.friction=0.8f;plank.createFixture(f);sh.dispose();if(i==0){BodyDef anchorD=new BodyDef();anchorD.type=BodyDef.BodyType.StaticBody;anchorD.position.set(x-0.43f,y);Body anchor=world.createBody(anchorD);RevoluteJointDef jd=new RevoluteJointDef();jd.initialize(anchor,plank,new Vector2(x-0.43f,y));jd.enableLimit=true;jd.lowerAngle=-0.34f;jd.upperAngle=0.34f;world.createJoint(jd);}else{Body prev=props.get(props.size()-1);RevoluteJointDef jd=new RevoluteJointDef();jd.initialize(prev,plank,new Vector2(x-0.43f,y));jd.enableLimit=true;jd.lowerAngle=-0.34f;jd.upperAngle=0.34f;world.createJoint(jd);}props.add(plank);}
+        String[] powerTypes={"power_magnet","power_shield","power_double","power_grip"};
+        for(int i=0;i<powerTypes.length;i++){
+            float x=54f+i*47f,y=getTerrainHeight(x)+1.8f;
+            BodyDef pd=new BodyDef();pd.type=BodyDef.BodyType.StaticBody;pd.position.set(x,y);
+            Body power=world.createBody(pd);CircleShape ps=new CircleShape();ps.setRadius(0.28f);
+            FixtureDef pf=new FixtureDef();pf.shape=ps;pf.isSensor=true;power.createFixture(pf);ps.dispose();
+            power.setUserData(powerTypes[i]);props.add(power);
+        }
+        int boostCount=MathUtils.clamp(track.boostPadCount,1,5);
+        for(int i=0;i<boostCount;i++){
+            float x=30f+(i+1)*(340f/(boostCount+1));float y=getTerrainHeight(x)+0.35f;
+            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.StaticBody;d.position.set(x,y);
+            Body pad=world.createBody(d);PolygonShape shape=new PolygonShape();shape.setAsBox(0.95f,0.16f);
+            FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.isSensor=true;pad.createFixture(fixture);shape.dispose();
+            pad.setUserData("boost");props.add(pad);
+        }
+        for(int h=0;h<track.hazards.size();h++){
+            float x=45f+h*108f;float y=getTerrainHeight(x)+0.5f;
+            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);
+            Body hazard=world.createBody(d);PolygonShape shape=new PolygonShape();shape.setAsBox(0.42f,0.42f);
+            FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.density=1.4f;fixture.friction=0.85f;fixture.restitution=0.04f;
+            hazard.createFixture(fixture);shape.dispose();hazard.setUserData("hazard");props.add(hazard);
+        }
+        for(int bridge=0;bridge<track.bridgeCount;bridge++){
+            float bridgeX=92f+bridge*(260f/Math.max(1,track.bridgeCount));float bridgeY=getTerrainHeight(bridgeX)+2.25f;
+            Body previous=null;
+            for(int plankIndex=0;plankIndex<5;plankIndex++){
+                float x=bridgeX+plankIndex*0.88f;
+                BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,bridgeY);
+                Body plank=world.createBody(d);PolygonShape shape=new PolygonShape();shape.setAsBox(0.46f,0.10f);
+                FixtureDef fixture=new FixtureDef();fixture.shape=shape;fixture.density=1.6f;fixture.friction=0.8f;plank.createFixture(fixture);shape.dispose();
+                if(previous==null){
+                    BodyDef anchorDef=new BodyDef();anchorDef.type=BodyDef.BodyType.StaticBody;anchorDef.position.set(x-0.44f,bridgeY);
+                    Body anchor=world.createBody(anchorDef);RevoluteJointDef joint=new RevoluteJointDef();
+                    joint.initialize(anchor,plank,new Vector2(x-0.44f,bridgeY));joint.enableLimit=true;joint.lowerAngle=-0.34f;joint.upperAngle=0.34f;world.createJoint(joint);
+                }else{
+                    RevoluteJointDef joint=new RevoluteJointDef();joint.initialize(previous,plank,new Vector2(x-0.44f,bridgeY));
+                    joint.enableLimit=true;joint.lowerAngle=-0.34f;joint.upperAngle=0.34f;world.createJoint(joint);
+                }
+                previous=plank;props.add(plank);
+            }
+        }
     }
+
     private float getTerrainHeight(float x){if(terrainPoints.isEmpty())return 1f;int idx=MathUtils.clamp((int)((x+24f)/1.7f),0,terrainPoints.size()-2);Vector2 a=terrainPoints.get(idx),b=terrainPoints.get(idx+1);return MathUtils.lerp(a.y,b.y,MathUtils.clamp((x-a.x)/(b.x-a.x),0,1));}
 
     private Vehicle createVehicle(VehicleSpec spec,float x,float y){
