@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "unlockedByDefault": true,
+  "unlockedByDefault": false,
   "vehicles": [
     {
       "id": 1,
@@ -16,11 +16,12 @@
       "topSpeed": 5.5,
       "suspensionFrequency": 0.78,
       "dampingRatio": 0.72,
-      "grip": 1.0,
-      "massScale": 1.0,
+      "grip": 1,
+      "massScale": 1,
       "ability": "Turbo Burst",
-      "abilityCooldown": 7.0,
-      "paint": "#50739B"
+      "abilityCooldown": 7,
+      "paint": "#50739B",
+      "unlockPrice": 0
     },
     {
       "id": 2,
@@ -40,7 +41,8 @@
       "massScale": 1.18,
       "ability": "Rock Grip",
       "abilityCooldown": 7.9,
-      "paint": "#75A8B8"
+      "paint": "#75A8B8",
+      "unlockPrice": 0
     },
     {
       "id": 3,
@@ -60,13 +62,14 @@
       "massScale": 1.3599999999999999,
       "ability": "Nitro Surge",
       "abilityCooldown": 8.8,
-      "paint": "#9ADDD5"
+      "paint": "#9ADDD5",
+      "unlockPrice": 0
     },
     {
       "id": 4,
       "name": "Mud Bogger",
       "class": "Off-Road",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.62,
       "bodyHeight": 0.75,
@@ -80,13 +83,14 @@
       "massScale": 1.54,
       "ability": "Mud Claw",
       "abilityCooldown": 9.7,
-      "paint": "#BF36F2"
+      "paint": "#BF36F2",
+      "unlockPrice": 1200
     },
     {
       "id": 5,
       "name": "Arctic Half-Track",
       "class": "Off-Road",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.82,
       "bodyHeight": 0.72,
@@ -97,16 +101,17 @@
       "suspensionFrequency": 1.35,
       "dampingRatio": 0.72,
       "grip": 1.22,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Ice Anchor",
-      "abilityCooldown": 7.0,
-      "paint": "#E46B33"
+      "abilityCooldown": 7,
+      "paint": "#E46B33",
+      "unlockPrice": 1850
     },
     {
       "id": 6,
       "name": "Turbo Hatchback",
       "class": "Street & Speed",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.42,
       "bodyHeight": 0.5,
@@ -116,17 +121,18 @@
       "topSpeed": 8.8,
       "suspensionFrequency": 0.52,
       "dampingRatio": 0.54,
-      "grip": 1.0,
+      "grip": 1,
       "massScale": 1.18,
       "ability": "Turbo Burst",
       "abilityCooldown": 7.9,
-      "paint": "#2DA050"
+      "paint": "#2DA050",
+      "unlockPrice": 2500
     },
     {
       "id": 7,
       "name": "Drift Coupe",
       "class": "Street & Speed",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.58,
       "bodyHeight": 0.48,
@@ -140,13 +146,14 @@
       "massScale": 1.3599999999999999,
       "ability": "Drift Pulse",
       "abilityCooldown": 8.8,
-      "paint": "#52D56D"
+      "paint": "#52D56D",
+      "unlockPrice": 3150
     },
     {
       "id": 8,
       "name": "Hypercar",
       "class": "Street & Speed",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.88,
       "bodyHeight": 0.44,
@@ -160,13 +167,14 @@
       "massScale": 1.54,
       "ability": "Afterburner",
       "abilityCooldown": 9.7,
-      "paint": "#772E8A"
+      "paint": "#772E8A",
+      "unlockPrice": 3800
     },
     {
       "id": 9,
       "name": "Classic Muscle",
       "class": "Street & Speed",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.7,
       "bodyHeight": 0.55,
@@ -177,16 +185,17 @@
       "suspensionFrequency": 0.64,
       "dampingRatio": 0.54,
       "grip": 1.165,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Torque Kick",
-      "abilityCooldown": 7.0,
-      "paint": "#9C63A7"
+      "abilityCooldown": 7,
+      "paint": "#9C63A7",
+      "unlockPrice": 4450
     },
     {
       "id": 10,
       "name": "Formula Dirt",
       "class": "Street & Speed",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.76,
       "bodyHeight": 0.42,
@@ -200,13 +209,14 @@
       "massScale": 1.18,
       "ability": "Aero Boost",
       "abilityCooldown": 7.9,
-      "paint": "#C198C4"
+      "paint": "#C198C4",
+      "unlockPrice": 5100
     },
     {
       "id": 11,
       "name": "Monster Truck",
       "class": "Heavy",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.82,
       "bodyHeight": 0.86,
@@ -216,17 +226,18 @@
       "topSpeed": 5.2,
       "suspensionFrequency": 1.45,
       "dampingRatio": 0.72,
-      "grip": 1.0,
+      "grip": 1,
       "massScale": 1.3599999999999999,
       "ability": "Hydraulic Jump",
       "abilityCooldown": 8.8,
-      "paint": "#E6CDE1"
+      "paint": "#E6CDE1",
+      "unlockPrice": 5750
     },
     {
       "id": 12,
       "name": "Armored Tank",
       "class": "Heavy",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.92,
       "bodyHeight": 0.78,
@@ -240,13 +251,14 @@
       "massScale": 1.54,
       "ability": "Cannon Recoil",
       "abilityCooldown": 9.7,
-      "paint": "#2F2622"
+      "paint": "#2F2622",
+      "unlockPrice": 6400
     },
     {
       "id": 13,
       "name": "6x6 Cargo Hauler",
       "class": "Heavy",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 2.05,
       "bodyHeight": 0.78,
@@ -257,36 +269,38 @@
       "suspensionFrequency": 1.55,
       "dampingRatio": 0.72,
       "grip": 1.11,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Load Shift",
-      "abilityCooldown": 7.0,
-      "paint": "#545B3F"
+      "abilityCooldown": 7,
+      "paint": "#545B3F",
+      "unlockPrice": 7050
     },
     {
       "id": 14,
       "name": "Mining Dump Truck",
       "class": "Heavy",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 2.08,
       "bodyHeight": 0.92,
       "wheelRadius": 0.64,
       "wheelCount": 4,
       "engineTorque": 64,
-      "topSpeed": 4.0,
+      "topSpeed": 4,
       "suspensionFrequency": 1.72,
       "dampingRatio": 0.72,
       "grip": 1.165,
       "massScale": 1.18,
       "ability": "Bed Slam",
       "abilityCooldown": 7.9,
-      "paint": "#79905C"
+      "paint": "#79905C",
+      "unlockPrice": 7700
     },
     {
       "id": 15,
       "name": "Big-Wheel Tractor",
       "class": "Heavy",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.82,
       "bodyHeight": 0.92,
@@ -300,33 +314,35 @@
       "massScale": 1.3599999999999999,
       "ability": "Traction Lock",
       "abilityCooldown": 8.8,
-      "paint": "#9EC579"
+      "paint": "#9EC579",
+      "unlockPrice": 8350
     },
     {
       "id": 16,
       "name": "Motocross Dirt Bike",
       "class": "Light & 2-Wheel",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.18,
       "bodyHeight": 0.3,
       "wheelRadius": 0.32,
       "wheelCount": 2,
       "engineTorque": 21,
-      "topSpeed": 10.0,
+      "topSpeed": 10,
       "suspensionFrequency": 0.3,
       "dampingRatio": 0.54,
-      "grip": 1.0,
+      "grip": 1,
       "massScale": 1.54,
       "ability": "Bunny Hop",
       "abilityCooldown": 9.7,
-      "paint": "#C31E96"
+      "paint": "#C31E96",
+      "unlockPrice": 9000
     },
     {
       "id": 17,
       "name": "Chopper",
       "class": "Light & 2-Wheel",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.4,
       "bodyHeight": 0.36,
@@ -337,36 +353,38 @@
       "suspensionFrequency": 0.48,
       "dampingRatio": 0.54,
       "grip": 1.055,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Wheelie Drive",
-      "abilityCooldown": 7.0,
-      "paint": "#E853B3"
+      "abilityCooldown": 7,
+      "paint": "#E853B3",
+      "unlockPrice": 9650
     },
     {
       "id": 18,
       "name": "Quad ATV",
       "class": "Light & 2-Wheel",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.25,
       "bodyHeight": 0.44,
       "wheelRadius": 0.4,
       "wheelCount": 4,
       "engineTorque": 25,
-      "topSpeed": 8.0,
+      "topSpeed": 8,
       "suspensionFrequency": 0.42,
       "dampingRatio": 0.54,
       "grip": 1.11,
       "massScale": 1.18,
       "ability": "Quad Dash",
       "abilityCooldown": 7.9,
-      "paint": "#3188D0"
+      "paint": "#3188D0",
+      "unlockPrice": 10300
     },
     {
       "id": 19,
       "name": "Snowmobile",
       "class": "Light & 2-Wheel",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.46,
       "bodyHeight": 0.38,
@@ -380,33 +398,35 @@
       "massScale": 1.3599999999999999,
       "ability": "Powder Surf",
       "abilityCooldown": 8.8,
-      "paint": "#56BDED"
+      "paint": "#56BDED",
+      "unlockPrice": 10950
     },
     {
       "id": 20,
       "name": "Stunt Trials Bike",
       "class": "Light & 2-Wheel",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.12,
       "bodyHeight": 0.27,
       "wheelRadius": 0.3,
       "wheelCount": 2,
       "engineTorque": 19,
-      "topSpeed": 11.0,
+      "topSpeed": 11,
       "suspensionFrequency": 0.26,
       "dampingRatio": 0.54,
       "grip": 1.22,
       "massScale": 1.54,
       "ability": "Trial Kick",
       "abilityCooldown": 9.7,
-      "paint": "#7BF22E"
+      "paint": "#7BF22E",
+      "unlockPrice": 11600
     },
     {
       "id": 21,
       "name": "Anti-Grav Hovercraft",
       "class": "Sci-Fi",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.7,
       "bodyHeight": 0.5,
@@ -416,17 +436,18 @@
       "topSpeed": 9.3,
       "suspensionFrequency": 0.48,
       "dampingRatio": 0.54,
-      "grip": 1.0,
-      "massScale": 1.0,
+      "grip": 1,
+      "massScale": 1,
       "ability": "Gravity Flip",
-      "abilityCooldown": 7.0,
-      "paint": "#A04B4B"
+      "abilityCooldown": 7,
+      "paint": "#A04B4B",
+      "unlockPrice": 12250
     },
     {
       "id": 22,
       "name": "6-Wheel Lunar Rover",
       "class": "Sci-Fi",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.86,
       "bodyHeight": 0.62,
@@ -440,13 +461,14 @@
       "massScale": 1.18,
       "ability": "Lunar Hop",
       "abilityCooldown": 7.9,
-      "paint": "#C58068"
+      "paint": "#C58068",
+      "unlockPrice": 12900
     },
     {
       "id": 23,
       "name": "Cyber-Bike",
       "class": "Sci-Fi",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.28,
       "bodyHeight": 0.3,
@@ -460,33 +482,35 @@
       "massScale": 1.3599999999999999,
       "ability": "Ion Dash",
       "abilityCooldown": 8.8,
-      "paint": "#EAB585"
+      "paint": "#EAB585",
+      "unlockPrice": 13550
     },
     {
       "id": 24,
       "name": "Jet Dragster",
       "class": "Sci-Fi",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 2.05,
       "bodyHeight": 0.46,
       "wheelRadius": 0.34,
       "wheelCount": 2,
       "engineTorque": 42,
-      "topSpeed": 12.0,
+      "topSpeed": 12,
       "suspensionFrequency": 0.38,
       "dampingRatio": 0.54,
       "grip": 1.165,
       "massScale": 1.54,
       "ability": "Jet Afterburner",
       "abilityCooldown": 9.7,
-      "paint": "#33EAA2"
+      "paint": "#33EAA2",
+      "unlockPrice": 14200
     },
     {
       "id": 25,
       "name": "Mech-Walker Buggy",
       "class": "Sci-Fi",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.7,
       "bodyHeight": 0.72,
@@ -497,16 +521,17 @@
       "suspensionFrequency": 1.12,
       "dampingRatio": 0.54,
       "grip": 1.22,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Servo Leap",
-      "abilityCooldown": 7.0,
-      "paint": "#5843BF"
+      "abilityCooldown": 7,
+      "paint": "#5843BF",
+      "unlockPrice": 14850
     },
     {
       "id": 26,
       "name": "Vintage Camper Van",
       "class": "Fun & Retro",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.66,
       "bodyHeight": 0.84,
@@ -514,19 +539,20 @@
       "wheelCount": 2,
       "engineTorque": 33,
       "topSpeed": 5.5,
-      "suspensionFrequency": 1.0,
+      "suspensionFrequency": 1,
       "dampingRatio": 0.54,
-      "grip": 1.0,
+      "grip": 1,
       "massScale": 1.18,
       "ability": "Road Trip Boost",
       "abilityCooldown": 7.9,
-      "paint": "#7D78DC"
+      "paint": "#7D78DC",
+      "unlockPrice": 15500
     },
     {
       "id": 27,
       "name": "School Bus",
       "class": "Fun & Retro",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.92,
       "bodyHeight": 0.92,
@@ -540,13 +566,14 @@
       "massScale": 1.3599999999999999,
       "ability": "Horn Shockwave",
       "abilityCooldown": 8.8,
-      "paint": "#A2AD1D"
+      "paint": "#A2AD1D",
+      "unlockPrice": 16150
     },
     {
       "id": 28,
       "name": "Hot Rod",
       "class": "Fun & Retro",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.66,
       "bodyHeight": 0.5,
@@ -560,13 +587,14 @@
       "massScale": 1.54,
       "ability": "Burnout Boost",
       "abilityCooldown": 9.7,
-      "paint": "#C7E23A"
+      "paint": "#C7E23A",
+      "unlockPrice": 16800
     },
     {
       "id": 29,
       "name": "Mini Kei Truck",
       "class": "Fun & Retro",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.34,
       "bodyHeight": 0.54,
@@ -577,16 +605,17 @@
       "suspensionFrequency": 0.52,
       "dampingRatio": 0.54,
       "grip": 1.165,
-      "massScale": 1.0,
+      "massScale": 1,
       "ability": "Cargo Pop",
-      "abilityCooldown": 7.0,
-      "paint": "#EC3B57"
+      "abilityCooldown": 7,
+      "paint": "#EC3B57",
+      "unlockPrice": 17450
     },
     {
       "id": 30,
       "name": "Steam Locomotive Car",
       "class": "Fun & Retro",
-      "unlocked": true,
+      "unlocked": false,
       "fuel": "infinite",
       "bodyWidth": 1.94,
       "bodyHeight": 0.78,
@@ -600,7 +629,8 @@
       "massScale": 1.18,
       "ability": "Steam Blast",
       "abilityCooldown": 7.9,
-      "paint": "#357074"
+      "paint": "#357074",
+      "unlockPrice": 18100
     }
   ]
 }
