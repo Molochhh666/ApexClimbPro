@@ -356,7 +356,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
-        physicsAccumulator=0f;bulletTime=1f;
+        physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
         previousGhost.clear();
         if(mode==Mode.GHOST){
             String savedGhost=prefs.getString("ghost_frames_"+track.id,"");
