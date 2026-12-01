@@ -224,9 +224,22 @@ public final class ApexClimbGame extends ApplicationAdapter {
                 base+=(float)Math.sin(i*0.095f)*0.66f+(float)Math.sin(i*0.42f)*0.24f;
                 if(i%57>43&&i%57<49)base+=0.9f;
             }
+            float worldX=x+i*1.7f;
+            // Shape a short take-off ramp before every physical gap so jumps are skill-based, not random.
+            for(int h=0;h<track.hazards.size();h++){
+                String hazardName=track.hazards.get(h).toLowerCase();
+                if(!(hazardName.contains("gap")||hazardName.contains("crevasse")||hazardName.contains("broken bridge")))continue;
+                float distance=(45f+h*108f)-worldX;
+                if(distance>=0f&&distance<8f){
+                    float t=1f-distance/8f;
+                    float ramp=t*t*(3f-2f*t);
+                    float rampHeight=hazardName.contains("broken bridge")?1.75f:(hazardName.contains("crevasse")?1.5f:1.25f);
+                    base+=rampHeight*ramp;
+                }
+            }
             base+=(random.nextFloat()-0.5f)*0.05f*difficulty;
             base=MathUtils.clamp(base,-2.8f,8.5f);
-            terrainPoints.add(new Vector2(x+i*1.7f,base));
+            terrainPoints.add(new Vector2(worldX,base));
         }
         BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;
         terrainBody=world.createBody(bd);
@@ -719,7 +732,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private boolean canRescue(){
-        if(rescueUsed||coins-lastRunBonus<RESCUE_COST||vehicle==null)return false;
+        // Rescue is disabled in record/competitive modes so a rebuilt world cannot reset a rival or ghost run.
+        if(rescueUsed||coins-lastRunBonus<RESCUE_COST||vehicle==null||mode==Mode.GHOST||mode==Mode.RIVAL)return false;
         float x=vehicle.chassis.getPosition().x;
         return x<398.2f&&!"STAGE COMPLETE".equals(crashReason)&&!"RACE WON".equals(crashReason)&&
             !"GHOST BEATEN".equals(crashReason)&&!"GHOST RECORD SET".equals(crashReason)&&

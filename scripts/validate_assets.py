@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
+GAME_SOURCE = ROOT / "app" / "src" / "main" / "java" / "com" / "apexclimbpro" / "game" / "ApexClimbGame.java"
 SUPPORTED_PROFILES = {"rolling", "climbing", "stepped", "big-air", "technical", "downhill", "mixed"}
 # Every declared biome hazard must map to an interaction branch in ApexClimbGame.
 HAZARD_INTERACTION_MARKERS = (
@@ -49,12 +50,24 @@ def validate_project() -> tuple[int, int, int]:
         fail(f"Expected 10 biomes, found {len(biomes)}")
 
     all_hazards = {str(name).strip().lower() for track in tracks for name in track.get("hazards", [])}
-    unsupported_hazards = sorted(
-        name for name in all_hazards
-        if not name or not any(marker in name for marker in HAZARD_INTERACTION_MARKERS)
-    )
+    try:
+        game_source = GAME_SOURCE.read_text(encoding="utf-8").lower()
+        terrain_start = game_source.index("private void createterrain()")
+        terrain_end = game_source.index("private vehicle createvehicle", terrain_start)
+        effects_start = game_source.index("private void applytrackhazardeffects()")
+        effects_end = game_source.index("private void activateability()", effects_start)
+        interaction_source = game_source[terrain_start:terrain_end] + game_source[effects_start:effects_end]
+    except (OSError, ValueError) as exc:
+        fail(f"Could not inspect game hazard interaction code: {exc}")
+
+    unsupported_hazards = []
+    for name in sorted(all_hazards):
+        matching_markers = [marker for marker in HAZARD_INTERACTION_MARKERS if marker in name]
+        if not matching_markers or not any(marker in interaction_source for marker in matching_markers):
+            unsupported_hazards.append(name)
     if unsupported_hazards:
-        fail("Hazards without a known gameplay interaction: " + ", ".join(unsupported_hazards))
+        fail("Hazards without a matching terrain/physics interaction in ApexClimbGame.java: "
+             + ", ".join(unsupported_hazards))
 
     for track in tracks:
         if track.get("elevationProfile") not in SUPPORTED_PROFILES:
