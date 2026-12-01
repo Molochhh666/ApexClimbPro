@@ -46,7 +46,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private enum Mode { ENDLESS, GHOST, RIVAL, HAZARD, STUNT } private Mode mode=Mode.ENDLESS;
     private int vehicleIndex=0,trackIndex=0,coins=1800,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
     private int runCoins=0,trackSegments=0,lastRunCoins=0;
-    private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f;
+    private float fuel=100f,bestDistance=0f,lastRunDistance=0f,lastRunStunt=0f,hazardGripMultiplier=1f;
     private String crashReason="WIPEOUT";
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
@@ -590,7 +590,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
         applyTrackHazardEffects();
         for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())
-            fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
+            fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
         float x=vehicle.chassis.getPosition().x;
         if(x-lastX>100f){coins+=10;runCoins+=10;saveProgress();lastX=x;}
         speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
@@ -626,6 +626,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         return false;
     }
     private void applyTrackHazardEffects(){
+        hazardGripMultiplier=1f;
         if(vehicle==null)return;
         Vector2 car=vehicle.chassis.getPosition();
         float velocityX=vehicle.chassis.getLinearVelocity().x;
@@ -635,6 +636,14 @@ public final class ApexClimbGame extends ApplicationAdapter {
             String name=((String)data).substring(7).toLowerCase();
             float dx=hazard.getPosition().x-car.x;
             if(Math.abs(dx)>6f)continue;
+            if(name.contains("ice")||name.contains("snow")){
+                if(Math.abs(dx)<4.0f)hazardGripMultiplier=Math.min(hazardGripMultiplier,0.42f);
+            }else if((name.contains("sand")||name.contains("mud")||name.contains("pit"))&&Math.abs(dx)<2.4f&&velocityX>0.5f){
+                hazardGripMultiplier=Math.min(hazardGripMultiplier,0.62f);
+                vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(92f,velocityX*17f),0f),true);
+            }else if((name.contains("gap")||name.contains("crevasse"))&&Math.abs(dx)<1.6f){
+                vehicle.chassis.applyForceToCenter(new Vector2(0f,-24f),true);
+            }
             if(name.contains("wind")||name.contains("current")||name.contains("shear")||name.contains("jet")){
                 float direction=MathUtils.sin(runTime*1.7f+hazard.getPosition().x*0.11f);
                 float strength=name.contains("current")||name.contains("jet")?28f:18f;
@@ -775,22 +784,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.begin();
         Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];int start=Math.max(0,(int)((camera.position.x-22+24)/1.7f));int end=Math.min(terrainPoints.size()-1,(int)((camera.position.x+28+24)/1.7f));
         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
-        for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){
-            String hazardName=((String)kind).substring(7).toLowerCase();
-            if(hazardName.contains("gate")||hazardName.contains("laser")||hazardName.contains("spectral")){
-                batch.setColor(0.36f,0.82f,1f,0.90f);
-                batch.draw(glassTexture,p.getPosition().x-0.43f,p.getPosition().y-0.55f,0.86f,1.10f);
-                batch.setColor(Color.WHITE);
-                batch.draw(boostGlow,p.getPosition().x-0.62f,p.getPosition().y-0.18f,1.24f,0.36f);
-            }else if(hazardName.contains("spike")||hazardName.contains("boulder")||hazardName.contains("rock")){
-                batch.setColor(1f,0.68f,0.40f,1f);
-                batch.draw(boulderTexture,p.getPosition().x-0.62f,p.getPosition().y-0.62f,1.24f,1.24f);
-            }else{
-                batch.setColor(0.94f,0.42f,0.24f,1f);
-                batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);
-            }
-            batch.setColor(Color.WHITE);
-        }else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
+        for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){renderTrackHazard(batch,p,((String)kind).substring(7));}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
         for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>camera.position.x-20&&coin.getPosition().x<camera.position.x+25){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
         if(mode==Mode.GHOST&&!previousGhost.isEmpty()){
@@ -867,6 +861,39 @@ public final class ApexClimbGame extends ApplicationAdapter {
             }
         }
         shapes.end();
+    }
+
+    private void renderTrackHazard(SpriteBatch target,Body body,String rawName){
+        String name=rawName.toLowerCase();
+        float x=body.getPosition().x,y=body.getPosition().y;
+        if(name.contains("gate")||name.contains("laser")||name.contains("spectral")||name.contains("pressure")){
+            target.setColor(0.36f,0.82f,1f,0.92f);
+            target.draw(glassTexture,x-0.43f,y-0.55f,0.86f,1.10f);
+            target.setColor(Color.WHITE);target.draw(boostGlow,x-0.62f,y-0.18f,1.24f,0.36f);
+        }else if(name.contains("pit")||name.contains("gap")||name.contains("crevasse")){
+            target.setColor(0.035f,0.045f,0.085f,0.96f);target.draw(smoke,x-1.55f,y-0.30f,3.10f,0.62f);
+            target.setColor(name.contains("ice")?new Color(0.30f,0.82f,1f,0.9f):new Color(1f,0.45f,0.18f,0.85f));
+            target.draw(spark,x-1.10f,y-0.05f,2.20f,0.18f);
+        }else if(name.contains("vent")||name.contains("geyser")||name.contains("lava")||name.contains("fire")||name.contains("spore")||name.contains("steam")){
+            target.setColor(1f,0.28f,0.06f,0.78f);target.draw(boostGlow,x-0.78f,y-0.38f,1.56f,1.05f);
+            target.setColor(0.72f,0.76f,0.82f,0.64f);target.draw(smoke,x-0.50f,y+0.12f,1.00f,1.20f);
+        }else if(name.contains("wind")||name.contains("current")||name.contains("jet")||name.contains("shear")){
+            target.setColor(0.30f,0.82f,1f,0.58f);target.draw(smoke,x-1.45f,y-0.18f,2.90f,0.90f);
+            target.setColor(0.56f,0.94f,1f,0.7f);target.draw(spark,x-0.95f,y+0.30f,1.90f,0.10f);
+        }else if(name.contains("spike")||name.contains("cactus")||name.contains("coral")){
+            target.setColor(name.contains("coral")?new Color(1f,0.38f,0.52f,1f):new Color(0.92f,0.62f,0.28f,1f));
+            target.draw(boulderTexture,x-0.62f,y-0.62f,1.24f,1.24f);
+            target.setColor(Color.WHITE);target.draw(glassTexture,x-0.42f,y-0.60f,0.28f,0.84f);
+            target.draw(glassTexture,x+0.12f,y-0.54f,0.28f,0.78f);
+        }else if(name.contains("rock")||name.contains("fall")||name.contains("meteor")||name.contains("drone")||name.contains("island")||name.contains("boulder")){
+            target.setColor(1f,0.78f,0.62f,1f);target.draw(boulderTexture,x-0.68f,y-0.68f,1.36f,1.36f);
+        }else if(name.contains("vine")||name.contains("root")||name.contains("log")||name.contains("bridge")){
+            target.setColor(0.22f,0.58f,0.28f,1f);target.draw(crateTexture,x-0.70f,y-0.45f,1.40f,0.90f);
+            target.setColor(Color.WHITE);target.draw(spring,x-0.16f,y-0.42f,0.32f,0.72f);
+        }else{
+            target.setColor(0.94f,0.42f,0.24f,1f);target.draw(crateTexture,x-0.52f,y-0.52f,1.04f,1.04f);
+        }
+        target.setColor(Color.WHITE);
     }
 
     private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.30f,h=v.spec.bodyHeight*1.24f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
