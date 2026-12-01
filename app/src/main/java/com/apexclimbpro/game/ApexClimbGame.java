@@ -356,7 +356,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
-        physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
+        physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;previousAngle=0f;angleAccum=0f;
         previousGhost.clear();
         if(mode==Mode.GHOST){
             String savedGhost=prefs.getString("ghost_frames_"+track.id,"");
@@ -524,6 +524,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(mode==Mode.STUNT)stuntScore+=Math.max(0,speed-4f)*dt*2.2f;
         if(mode==Mode.GHOST){timeSinceGhost+=realDt;if(timeSinceGhost>0.08f){ghostFrames.add(new Vector3(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,vehicle.chassis.getAngle()));timeSinceGhost=0;}}
         replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
+        applyTrackHazardEffects();
         for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())
             fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
         float x=vehicle.chassis.getPosition().x;
@@ -559,6 +560,29 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(vehicle==null)return false;
         for(Body wheel:vehicle.wheels)if(wheelGroundContacts.getOrDefault(wheel,0)>0)return true;
         return false;
+    }
+    private void applyTrackHazardEffects(){
+        if(vehicle==null)return;
+        Vector2 car=vehicle.chassis.getPosition();
+        float velocityX=vehicle.chassis.getLinearVelocity().x;
+        for(Body hazard:props){
+            Object data=hazard.getUserData();
+            if(!(data instanceof String)||!((String)data).startsWith("hazard:")||!hazard.isActive())continue;
+            String name=((String)data).substring(7).toLowerCase();
+            float dx=hazard.getPosition().x-car.x;
+            if(Math.abs(dx)>6f)continue;
+            if(name.contains("wind")||name.contains("current")||name.contains("shear")||name.contains("jet")){
+                float direction=MathUtils.sin(runTime*1.7f+hazard.getPosition().x*0.11f);
+                float strength=name.contains("current")||name.contains("jet")?28f:18f;
+                vehicle.chassis.applyForceToCenter(new Vector2(direction*strength,0f),true);
+            }else if((name.contains("vent")||name.contains("geyser")||name.contains("spore")||name.contains("steam"))&&
+                     Math.abs(dx)<2.0f&&isVehicleGrounded()){
+                float pulse=MathUtils.sin(runTime*4.0f+hazard.getPosition().x*0.17f);
+                if(pulse>0.72f)vehicle.chassis.applyForceToCenter(new Vector2(0f,88f*pulse),true);
+            }else if((name.contains("vine")||name.contains("snare"))&&Math.abs(dx)<1.15f&&velocityX>0.5f){
+                vehicle.chassis.applyForceToCenter(new Vector2(-Math.min(155f,velocityX*28f),0f),true);
+            }
+        }
     }
 
     private void activateAbility(){abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);abilityCharge=0;String a=vehicle.spec.ability.toLowerCase();
