@@ -633,20 +633,32 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}
         if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
         float motor=accelerate?1f:0f;
-        float torque=vehicle.spec.engineTorque*upgradeEngine*7.0f*(1f+boostTimer*0.8f);
+        Vector2 velocity=vehicle.chassis.getLinearVelocity();
+        Vector2 forward=new Vector2(MathUtils.cos(vehicle.chassis.getAngle()),MathUtils.sin(vehicle.chassis.getAngle()));
+        float forwardSpeed=velocity.dot(forward);
+        int groundedWheels=0;
+        float wheelSlip=0f;
+        for(Body wheel:vehicle.wheels){
+            if(wheelGroundContacts.getOrDefault(wheel,0)>0)groundedWheels++;
+            float wheelSurfaceSpeed=Math.abs(wheel.getAngularVelocity())*vehicle.spec.wheelRadius;
+            wheelSlip+=Math.abs(wheelSurfaceSpeed-Math.abs(forwardSpeed));
+        }
+        float groundedRatio=groundedWheels/(float)Math.max(1,vehicle.wheels.size());
+        float averageSlip=wheelSlip/Math.max(1,vehicle.wheels.size());
+        // Wheel motors lose authority when the tyres spin faster than the chassis can move.
+        float tractionControl=MathUtils.clamp(1f-averageSlip/Math.max(3f,vehicle.spec.topSpeed*0.42f),0.28f,1f);
+        float torque=vehicle.spec.engineTorque*upgradeEngine*3.0f*(1f+boostTimer*0.8f);
         // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
         for(Joint j:vehicle.joints)if(j instanceof WheelJoint){
             WheelJoint w=(WheelJoint)j;
             w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:0f);
-            w.setMaxMotorTorque(torque);
+            w.setMaxMotorTorque(torque*(0.35f+0.65f*groundedRatio)*tractionControl);
         }
-        // Arcade traction is applied along the vehicle's forward axis, so hills affect the drive.
-        Vector2 velocity=vehicle.chassis.getLinearVelocity();
-        float vx=velocity.x;
-        if(accelerate && vx<vehicle.spec.topSpeed*1.35f){
-            float traction=vehicle.spec.engineTorque*2.2f*upgradeEngine;
-            float angle=vehicle.chassis.getAngle();
-            vehicle.chassis.applyForceToCenter(new Vector2(MathUtils.cos(angle),MathUtils.sin(angle)).scl(traction),true);
+        // Grounded-wheel traction prevents airborne wheelspin from propelling the chassis.
+        if(accelerate && forwardSpeed<vehicle.spec.topSpeed*1.30f && groundedWheels>0){
+            float speedFactor=MathUtils.clamp(1f-forwardSpeed/(vehicle.spec.topSpeed*1.30f),0.12f,1f);
+            float traction=vehicle.spec.engineTorque*1.55f*upgradeEngine*groundedRatio*tractionControl*speedFactor;
+            vehicle.chassis.applyForceToCenter(forward.cpy().scl(traction),true);
         }
         // Brake force opposes the actual velocity, including downhill and reverse motion.
         if(brake && airTime<=0.12f && velocity.len2()>0.04f){
