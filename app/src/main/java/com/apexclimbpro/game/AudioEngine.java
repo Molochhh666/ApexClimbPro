@@ -10,6 +10,8 @@ public final class AudioEngine {
     private final Map<String,Sound> sounds = new HashMap<>();
     private Music ambient; private Sound engine; private long engineId=-1; private boolean enabled=true;
     public void create(String engineClass, String biome) {
+        if(engine!=null){engine.stop();engineId=-1;}
+        if(ambient!=null){ambient.stop();ambient.dispose();ambient=null;}
         String engineFile = engineClass.contains("Heavy") ? "engine_heavy.wav" : (engineClass.contains("Street") || engineClass.contains("Sci-Fi") ? "engine_sport.wav" : "engine_offroad.wav");
         engine = loadSound(engineFile); engineId=engine.loop(0.22f,0.90f,0f);
         ambient = Gdx.audio.newMusic(Gdx.files.internal("audio/"+(biome.contains("Cyberpunk") ? "ambient_cyber.wav" : "ambient_alpine.wav")));

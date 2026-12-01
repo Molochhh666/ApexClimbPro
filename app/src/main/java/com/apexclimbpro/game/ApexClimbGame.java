@@ -114,7 +114,10 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void buildWorld(){
-        loadBiomeBackground((track.id-1)/7);if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();} props.clear(); coinBodies.clear(); fuelBodies.clear(); pendingDeactivate.clear(); wheelGroundContacts.clear(); hazardBody=null;
+        loadBiomeBackground((track.id-1)/7);
+        audio.create(selectedSpec.vehicleClass,track.biome);
+        if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();}
+        props.clear();coinBodies.clear();fuelBodies.clear();pendingDeactivate.clear();wheelGroundContacts.clear();hazardBody=null;
         world=new World(new Vector2(0,track.gravity),true);world.setContactListener(new ContactListener(){
             @Override public void beginContact(Contact c){
                 Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
@@ -604,7 +607,30 @@ public final class ApexClimbGame extends ApplicationAdapter {
         b.setColor(Color.WHITE);
     }
 
-    private void renderLighting(float dt){if(rayHandler==null)return;Vector2 p=vehicle.chassis.getPosition();float dir=MathUtils.cos(vehicle.chassis.getAngle());headlight.setPosition(p.x,p.y+0.1f);headlight.setDirection(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);underglow.setPosition(p.x,p.y-0.42f);brakeLight.setPosition(p.x-0.65f,p.y-0.05f);brakeLight.setActive(brake);float night=0.35f+0.45f*(0.5f+0.5f*MathUtils.sin(dayCycle));rayHandler.setAmbientLight(0.14f+0.13f*(1-night),0.16f+0.14f*(1-night),0.22f+0.18f*(1-night),1f);rayHandler.setCombinedMatrix(camera);rayHandler.updateAndRender();}
+    private void renderLighting(float dt){
+        if(rayHandler==null)return;
+        Vector2 p=vehicle.chassis.getPosition();
+        headlight.setPosition(p.x,p.y+0.1f);
+        headlight.setDirection(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);
+        underglow.setPosition(p.x,p.y-0.42f);
+        brakeLight.setPosition(p.x-0.65f,p.y-0.05f);
+        brakeLight.setActive(brake);
+        float cycle=0.88f+0.12f*(0.5f+0.5f*MathUtils.sin(dayCycle));
+        String preset=track.lighting.toLowerCase();
+        float red=0.15f,green=0.18f,blue=0.24f;
+        if(preset.contains("day")){red=0.22f;green=0.25f;blue=0.30f;}
+        else if(preset.contains("sunset")||preset.contains("ember")){red=0.28f;green=0.13f;blue=0.08f;}
+        else if(preset.contains("blue-hour")){red=0.08f;green=0.13f;blue=0.25f;}
+        else if(preset.contains("neon")){red=0.13f;green=0.08f;blue=0.24f;}
+        else if(preset.contains("biolume")){red=0.05f;green=0.19f;blue=0.15f;}
+        else if(preset.contains("underwater")){red=0.04f;green=0.16f;blue=0.25f;}
+        else if(preset.contains("mars")){red=0.22f;green=0.10f;blue=0.06f;}
+        else if(preset.contains("aurora")){red=0.07f;green=0.19f;blue=0.23f;}
+        else if(preset.contains("moon")){red=0.07f;green=0.09f;blue=0.18f;}
+        rayHandler.setAmbientLight(red*cycle,green*cycle,blue*cycle,1f);
+        rayHandler.setCombinedMatrix(camera);
+        rayHandler.updateAndRender();
+    }
 
     private void renderHud(){
         final float w=Gdx.graphics.getWidth(), h=Gdx.graphics.getHeight(); final float s=Math.max(0.85f,h/720f);
