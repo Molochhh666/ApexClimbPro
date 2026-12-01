@@ -73,6 +73,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             while(vehicleIndex<catalog.vehicles.size()-1&&!isVehicleUnlocked(catalog.vehicles.get(vehicleIndex)))vehicleIndex++;
         }
         selectedSpec=catalog.vehicles.get(vehicleIndex); track=catalog.tracks.get(trackIndex);
+        loadVehicleProgress();
         loadTextures(); initShaders(); audio=new AudioEngine(); audio.create(selectedSpec.vehicleClass,track.biome);
         weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
         Gdx.input.setInputProcessor(new InputAdapter(){
@@ -297,8 +298,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
         if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);saveProgress();}}}
         else if(screen==Screen.GARAGE){
-            if(nx<0.18f){vehicleIndex=(vehicleIndex+catalog.vehicles.size()-1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}
-            else if(nx>0.82f){vehicleIndex=(vehicleIndex+1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}
+            if(nx<0.18f){selectVehicle(vehicleIndex-1);}
+            else if(nx>0.82f){selectVehicle(vehicleIndex+1);}
             else if(ny>0.675f&&ny<0.78f&&nx>0.30f&&nx<0.70f&&!isVehicleUnlocked(selectedSpec)){
                 if(coins>=selectedSpec.unlockPrice){
                     coins-=selectedSpec.unlockPrice;
@@ -361,12 +362,38 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private float getRunDistance(){
         return trackSegments*400f+Math.max(0f,vehicle==null?0f:vehicle.chassis.getPosition().x-1.8f);
     }
+    private void loadVehicleProgress(){
+        String key="car_"+selectedSpec.id+"_";
+        upgradeEngine=prefs.getInteger(key+"engine",prefs.getInteger("upgrade_engine",1));
+        upgradeSuspension=prefs.getInteger(key+"suspension",prefs.getInteger("upgrade_suspension",1));
+        upgradeTires=prefs.getInteger(key+"tires",prefs.getInteger("upgrade_tires",1));
+        upgradeAbility=prefs.getInteger(key+"ability",prefs.getInteger("upgrade_ability",1));
+        upgradeCage=prefs.getInteger(key+"cage",prefs.getInteger("upgrade_cage",1));
+        tuneStiffness=prefs.getFloat(key+"stiffness",1f);
+        tuneHeight=prefs.getFloat(key+"ride_height",0f);
+        tuneGrip=prefs.getFloat(key+"grip",1f);
+    }
+    private void saveVehicleProgress(){
+        if(selectedSpec==null)return;
+        String key="car_"+selectedSpec.id+"_";
+        prefs.putInteger(key+"engine",upgradeEngine);prefs.putInteger(key+"suspension",upgradeSuspension);
+        prefs.putInteger(key+"tires",upgradeTires);prefs.putInteger(key+"ability",upgradeAbility);
+        prefs.putInteger(key+"cage",upgradeCage);prefs.putFloat(key+"stiffness",tuneStiffness);
+        prefs.putFloat(key+"ride_height",tuneHeight);prefs.putFloat(key+"grip",tuneGrip);
+    }
     private void saveProgress(){
         prefs.putInteger("coins",coins);prefs.putFloat("best_distance",bestDistance);
         prefs.putInteger("vehicle_index",vehicleIndex);prefs.putInteger("track_index",trackIndex);
+        saveVehicleProgress();
         prefs.putInteger("upgrade_engine",upgradeEngine);prefs.putInteger("upgrade_suspension",upgradeSuspension);
         prefs.putInteger("upgrade_tires",upgradeTires);prefs.putInteger("upgrade_ability",upgradeAbility);
         prefs.putInteger("upgrade_cage",upgradeCage);prefs.flush();
+    }
+    private void selectVehicle(int index){
+        saveVehicleProgress();
+        vehicleIndex=(index+catalog.vehicles.size())%catalog.vehicles.size();
+        selectedSpec=catalog.vehicles.get(vehicleIndex);
+        loadVehicleProgress();
     }
     private void crash(){crash("WIPEOUT");}
     private void crash(String reason){
