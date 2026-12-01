@@ -1,41 +1,35 @@
-# Apex Climb Pro — LibGDX Android Project
+# Apex Climb Pro
 
-A landscape Android arcade-driving project built on LibGDX 1.12.1, Box2D and Box2DLights. The game uses OpenGL ES 2.0, Box2D rigid bodies and WheelJoints, a Box2DLights shadow-casting headlight, GPU sprite batching, custom GLSL fragment shaders, procedural PNG art, and synthesized WAV audio.
+A landscape Android physics-driving game built with LibGDX 1.12.1, Box2D and Box2DLights. The project targets Android phones and packages ARM64 and ARMv7 native libraries.
 
-## Build an Android debug APK
+## Current game systems
 
-The repository is configured for Android API 34, minimum API 24, JDK 17, and Gradle 8.7. On a machine with Android SDK platform 34 and build-tools installed:
+- **30 vehicles** across six vehicle classes. Three are available at the start; the rest can be unlocked with earned coins.
+- **70 track records across 10 biomes**, with seven elevation profiles, biome lighting, weather, per-track obstacle density, coin density, hazard lists, boost pads and hinged bridges.
+- Box2D chassis and wheel-joint suspension with fixed 60 Hz simulation, airborne pitch control, braking, stunt/flip scoring and combo rewards.
+- Five play modes: Endless Adventure, Ghost Trial, AI Rival Race, Hazard Escape and Stunt Arena. Each mode has a distinct completion or failure condition.
+- Fuel consumption and pickups, collectible coins and power-ups, destructible crates/glass, rocks and track hazards that can affect vehicle physics.
+- Garage progression with vehicle unlocks, per-vehicle engine/suspension/tyre/ability/roll-cage upgrades and per-car tuning. Garage progress, currency and best distance are stored on device.
+- Ghost Trial stores a best run locally for later comparisons. Vehicle preview, telemetry HUD, engine audio, weather particles, parallax backgrounds and biome scenery are included.
+
+## Touch controls
+
+During a run, hold the lower-left area to brake, lower-middle to activate the vehicle ability, and lower-right to accelerate. The brake and throttle can be held together for airborne pitch control. Tap the upper-right area to pause.
+
+On the main menu, tap the top row to choose a mode, the centre area to start, lower-left for the garage and lower-right to cycle tracks. In the garage, use the left and right edges to browse vehicles, the unlock band to purchase a locked vehicle, and the upgrade rows to spend coins.
+
+## Build and validation
+
+Requirements: JDK 17, Android SDK platform 34 and Gradle 8.7.
 
 ```bash
+python3 scripts/validate_assets.py
 gradle assembleDebug
+python3 scripts/validate_assets.py --apk app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK output is `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs the same task on pushes to `main` / `master`, pull requests, and manual dispatch; download the `ApexClimbPro-app-debug` artifact from the workflow run.
+GitHub Actions runs these validation steps on pushes to `main` / `master`, pull requests and manual dispatch. It uploads the installable debug APK as the `ApexClimbPro-app-debug` artifact. The package check verifies that game data, runtime art/audio/shaders and ARM64/ARMv7 LibGDX + Box2D native libraries are actually inside the APK.
 
-## Native libraries
+## Development status
 
-`app/build.gradle` defines the `natives` configuration for LibGDX and Box2D ARMv7/ARM64 classifier JARs. `copyAndroidNatives` extracts `lib/armeabi-v7a/*.so` and `lib/arm64-v8a/*.so` into `app/src/main/jniLibs`; `preBuild` depends on this task, and ABI filters restrict packaging to those two Android ABIs.
-
-## Controls
-
-- Touch: left lower region brakes, right lower region accelerates, center lower region activates the vehicle ability.
-- Keyboard (when run on a desktop backend): A/D or left/right arrows drive; Space activates ability; Escape pauses; R toggles replay trace.
-- Main menu: choose one of five modes from the upper row, tap the middle area to start, tap lower-left for garage, and tap lower-right to rotate the 70-track catalog.
-- Garage: tap the left/right sides to browse the 30 unlocked vehicles; tap the middle upgrade bands to purchase engine, suspension, and tire levels.
-
-## Included systems and content
-
-- 30 unlocked data-driven vehicle specifications across six vehicle classes; infinite fuel is the default rule.
-- 70 procedural track records over ten biomes, each with a seed, elevation profile, gravity, surface friction, lighting, weather, prop density and hazard list.
-- Box2D chassis and wheel bodies connected with WheelJoints, suspension parameters, a driver torso/head ragdoll, terrain chain, crates, glass-like props, hinged bridge planks, coins and boost sensors.
-- Five mode selections: Endless Adventure, Ghost Time Trial, AI Rival Race, Hazard Escape and Stunt Arena.
-- Garage upgrades, vehicle browsing, coins, signature abilities, telemetry HUD, basic stunt/flip scoring, day/night ambient lighting, weather particle layers, replay trace buffer and generated sound effects.
-- Box2DLights cone headlamp, point underglow/brake lights, two custom GLSL fragment shaders, and six-layer parallax backgrounds for each biome.
-
-## Technical validation notes
-
-The ZIP is generated and source/data assets are included. This environment did not have Gradle or an Android SDK installed, so no local APK was produced and the workflow has not been executed here. GitHub Actions is the intended reproducible Android build path. Device-level physics tuning, performance profiling, and Play Store release signing still require Android-device testing and release configuration.
-
-## Scope caveats
-
-This is a substantial playable prototype foundation, not a finished commercial release. Several requested systems are implemented in simplified form: the replay toggle renders a recent-position trace rather than a fully re-simulated cinematic replay; the ghost is a prior-run visual track rather than a persisted leaderboard ghost; the AI opponent uses a simple throttle controller; vehicle paint is data-driven tinting, while multiple rim styles and a full customization UI are not yet implemented. Advanced biome-specific hazards, destructible bridge breakage, and exhaustive ability-specific animations also need further gameplay work. The project contains no debug APK because this environment lacks Gradle, Android SDK components and network access.
+This is an actively developed game build, not a finished commercial release. The Android build can be compiled and package-checked in CI, but real-device gameplay, touch usability, physics balancing, long-session stability, thermal/performance profiling and full content QA still need hands-on testing. It should not be described as a proven 2x Hill Climb Racing competitor until those gameplay and quality comparisons have actually been completed.
