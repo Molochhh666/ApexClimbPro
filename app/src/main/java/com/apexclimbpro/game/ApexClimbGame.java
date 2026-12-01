@@ -357,8 +357,37 @@ public final class ApexClimbGame extends ApplicationAdapter {
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         physicsAccumulator=0f;bulletTime=1f;
-        previousGhost.clear();previousGhost.addAll(ghostFrames);ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
+        previousGhost.clear();
+        if(mode==Mode.GHOST){
+            String savedGhost=prefs.getString("ghost_frames_"+track.id,"");
+            if(!savedGhost.isEmpty())loadGhostFrames(savedGhost);
+            else if(!ghostFrames.isEmpty())previousGhost.addAll(ghostFrames);
+        }
+        ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
         releaseTouchControls();buildWorld();
+    }
+    private void loadGhostFrames(String encoded){
+        try{
+            String[] poses=encoded.split(";");
+            for(String pose:poses){
+                if(pose.isEmpty())continue;
+                String[] values=pose.split(",");
+                if(values.length!=3)continue;
+                previousGhost.add(new Vector3(Float.parseFloat(values[0]),Float.parseFloat(values[1]),Float.parseFloat(values[2])));
+            }
+        }catch(RuntimeException error){
+            previousGhost.clear();
+            Gdx.app.error("Apex","Saved ghost data was invalid and has been ignored",error);
+        }
+    }
+    private void saveGhostRecord(){
+        StringBuilder encoded=new StringBuilder();
+        for(Vector3 pose:ghostFrames){
+            encoded.append(pose.x).append(',').append(pose.y).append(',').append(pose.z).append(';');
+        }
+        prefs.putString("ghost_frames_"+track.id,encoded.toString());
+        prefs.putFloat("ghost_time_"+track.id,runTime);
+        prefs.flush();
     }
     private float getRunDistance(){
         return trackSegments*400f+Math.max(0f,vehicle==null?0f:vehicle.chassis.getPosition().x-1.8f);
@@ -409,7 +438,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
         lastRunCoins=runCoins+distanceBonus+stuntBonus+finishBonus;
         coins+=distanceBonus+stuntBonus+finishBonus;
         bestDistance=Math.max(bestDistance,lastRunDistance);
-        saveProgress();audio.play("crate_smash");shake=0.65f;
+        saveProgress();
+        if(mode==Mode.GHOST&&("GHOST RECORD SET".equals(reason)||"GHOST BEATEN".equals(reason)))saveGhostRecord();
+        audio.play(completed?"stunt_fanfare":"crate_smash");shake=0.65f;
     }
 
     @Override public void render(){
@@ -506,13 +537,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
             }else if(mode==Mode.RIVAL){
                 crash(vehicle.chassis.getPosition().x>rival.chassis.getPosition().x+1.5f?"RACE WON":"RACE LOST");
             }else if(mode==Mode.GHOST){
-                float ghostTime=previousGhost.size()/12f;
+                float ghostTime=prefs.getFloat("ghost_time_"+track.id,previousGhost.size()/12.5f);
                 if(previousGhost.isEmpty())crash("GHOST RECORD SET");
                 else crash(runTime<ghostTime?"GHOST BEATEN":"GHOST LOST");
             }else if(mode==Mode.HAZARD){
                 crash("ESCAPED THE CHASER");
             }else if(mode==Mode.STUNT){
-                crash(stuntScore>=1200f?"STUNT MASTER":"STAGE COMPLETE");
+                crash(stuntScore>=1200f?"STUNT MASTER":"STUNT MISSED");
             }else crash("STAGE COMPLETE");
         }
         audio.update(speed,vehicle.spec.topSpeed);if(shake>0)shake=Math.max(0,shake-realDt);
@@ -641,7 +672,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>camera.position.x-20&&coin.getPosition().x<camera.position.x+25){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
         if(mode==Mode.GHOST&&!previousGhost.isEmpty()){
-            int ghostIndex=Math.min(previousGhost.size()-1,(int)(runTime*12f));
+            int ghostIndex=Math.min(previousGhost.size()-1,(int)(runTime*12.5f));
             renderGhost(batch,previousGhost.get(ghostIndex),vehicle.spec,vehicle.skin);
         }
         batch.setColor(Color.WHITE);
