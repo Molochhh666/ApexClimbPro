@@ -1,0 +1,1406 @@
+{
+  "schemaVersion": 1,
+  "biomes": 10,
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Alpine Highlands 01",
+      "biome": "Alpine Highlands",
+      "seed": 17290,
+      "elevationProfile": "rolling",
+      "gravity": -9.271,
+      "surfaceFriction": 0.91,
+      "lightingPreset": "day",
+      "weather": "clear",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 2,
+      "name": "Alpine Highlands 02",
+      "biome": "Alpine Highlands",
+      "seed": 25209,
+      "elevationProfile": "climbing",
+      "gravity": -9.447,
+      "surfaceFriction": 0.97,
+      "lightingPreset": "day",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 3,
+      "name": "Alpine Highlands 03",
+      "biome": "Alpine Highlands",
+      "seed": 33128,
+      "elevationProfile": "stepped",
+      "gravity": -9.624,
+      "surfaceFriction": 1.03,
+      "lightingPreset": "day",
+      "weather": "clear",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 4,
+      "name": "Alpine Highlands 04",
+      "biome": "Alpine Highlands",
+      "seed": 41047,
+      "elevationProfile": "big-air",
+      "gravity": -9.8,
+      "surfaceFriction": 1.09,
+      "lightingPreset": "day",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 5,
+      "name": "Alpine Highlands 05",
+      "biome": "Alpine Highlands",
+      "seed": 48966,
+      "elevationProfile": "technical",
+      "gravity": -9.976,
+      "surfaceFriction": 0.91,
+      "lightingPreset": "day",
+      "weather": "clear",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 6,
+      "name": "Alpine Highlands 06",
+      "biome": "Alpine Highlands",
+      "seed": 56885,
+      "elevationProfile": "downhill",
+      "gravity": -10.153,
+      "surfaceFriction": 0.97,
+      "lightingPreset": "day",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 7,
+      "name": "Alpine Highlands 07",
+      "biome": "Alpine Highlands",
+      "seed": 64804,
+      "elevationProfile": "mixed",
+      "gravity": -10.329,
+      "surfaceFriction": 1.03,
+      "lightingPreset": "day",
+      "weather": "clear",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "pine logs",
+        "rockfall",
+        "ice gaps"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 8,
+      "name": "Sahara & Red Canyon 01",
+      "biome": "Sahara & Red Canyon",
+      "seed": 72723,
+      "elevationProfile": "rolling",
+      "gravity": -8.798,
+      "surfaceFriction": 0.746,
+      "lightingPreset": "sunset",
+      "weather": "sandstorm",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 9,
+      "name": "Sahara & Red Canyon 02",
+      "biome": "Sahara & Red Canyon",
+      "seed": 80642,
+      "elevationProfile": "climbing",
+      "gravity": -8.965,
+      "surfaceFriction": 0.795,
+      "lightingPreset": "sunset",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 10,
+      "name": "Sahara & Red Canyon 03",
+      "biome": "Sahara & Red Canyon",
+      "seed": 88561,
+      "elevationProfile": "stepped",
+      "gravity": -9.133,
+      "surfaceFriction": 0.845,
+      "lightingPreset": "sunset",
+      "weather": "sandstorm",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 11,
+      "name": "Sahara & Red Canyon 04",
+      "biome": "Sahara & Red Canyon",
+      "seed": 96480,
+      "elevationProfile": "big-air",
+      "gravity": -9.3,
+      "surfaceFriction": 0.894,
+      "lightingPreset": "sunset",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 12,
+      "name": "Sahara & Red Canyon 05",
+      "biome": "Sahara & Red Canyon",
+      "seed": 104399,
+      "elevationProfile": "technical",
+      "gravity": -9.467,
+      "surfaceFriction": 0.746,
+      "lightingPreset": "sunset",
+      "weather": "sandstorm",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 13,
+      "name": "Sahara & Red Canyon 06",
+      "biome": "Sahara & Red Canyon",
+      "seed": 112318,
+      "elevationProfile": "downhill",
+      "gravity": -9.635,
+      "surfaceFriction": 0.795,
+      "lightingPreset": "sunset",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 14,
+      "name": "Sahara & Red Canyon 07",
+      "biome": "Sahara & Red Canyon",
+      "seed": 120237,
+      "elevationProfile": "mixed",
+      "gravity": -9.802,
+      "surfaceFriction": 0.845,
+      "lightingPreset": "sunset",
+      "weather": "sandstorm",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "cactus",
+        "sand pit",
+        "falling slabs"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 15,
+      "name": "Himalayan Glacier 01",
+      "biome": "Himalayan Glacier",
+      "seed": 128156,
+      "elevationProfile": "rolling",
+      "gravity": -9.838,
+      "surfaceFriction": 0.528,
+      "lightingPreset": "blue-hour",
+      "weather": "blizzard",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 16,
+      "name": "Himalayan Glacier 02",
+      "biome": "Himalayan Glacier",
+      "seed": 136075,
+      "elevationProfile": "climbing",
+      "gravity": -10.026,
+      "surfaceFriction": 0.563,
+      "lightingPreset": "blue-hour",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 17,
+      "name": "Himalayan Glacier 03",
+      "biome": "Himalayan Glacier",
+      "seed": 143994,
+      "elevationProfile": "stepped",
+      "gravity": -10.213,
+      "surfaceFriction": 0.597,
+      "lightingPreset": "blue-hour",
+      "weather": "blizzard",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 18,
+      "name": "Himalayan Glacier 04",
+      "biome": "Himalayan Glacier",
+      "seed": 151913,
+      "elevationProfile": "big-air",
+      "gravity": -10.4,
+      "surfaceFriction": 0.632,
+      "lightingPreset": "blue-hour",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 19,
+      "name": "Himalayan Glacier 05",
+      "biome": "Himalayan Glacier",
+      "seed": 159832,
+      "elevationProfile": "technical",
+      "gravity": -10.587,
+      "surfaceFriction": 0.528,
+      "lightingPreset": "blue-hour",
+      "weather": "blizzard",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 20,
+      "name": "Himalayan Glacier 06",
+      "biome": "Himalayan Glacier",
+      "seed": 167751,
+      "elevationProfile": "downhill",
+      "gravity": -10.774,
+      "surfaceFriction": 0.563,
+      "lightingPreset": "blue-hour",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 21,
+      "name": "Himalayan Glacier 07",
+      "biome": "Himalayan Glacier",
+      "seed": 175670,
+      "elevationProfile": "mixed",
+      "gravity": -10.962,
+      "surfaceFriction": 0.597,
+      "lightingPreset": "blue-hour",
+      "weather": "blizzard",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "ice spikes",
+        "crevasse",
+        "rolling snow"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 22,
+      "name": "Neon Cyberpunk Megacity 01",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 183589,
+      "elevationProfile": "rolling",
+      "gravity": -9.271,
+      "surfaceFriction": 1.019,
+      "lightingPreset": "neon",
+      "weather": "rain",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 23,
+      "name": "Neon Cyberpunk Megacity 02",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 191508,
+      "elevationProfile": "climbing",
+      "gravity": -9.447,
+      "surfaceFriction": 1.086,
+      "lightingPreset": "neon",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 24,
+      "name": "Neon Cyberpunk Megacity 03",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 199427,
+      "elevationProfile": "stepped",
+      "gravity": -9.624,
+      "surfaceFriction": 1.154,
+      "lightingPreset": "neon",
+      "weather": "rain",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 25,
+      "name": "Neon Cyberpunk Megacity 04",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 207346,
+      "elevationProfile": "big-air",
+      "gravity": -9.8,
+      "surfaceFriction": 1.221,
+      "lightingPreset": "neon",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 26,
+      "name": "Neon Cyberpunk Megacity 05",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 215265,
+      "elevationProfile": "technical",
+      "gravity": -9.976,
+      "surfaceFriction": 1.019,
+      "lightingPreset": "neon",
+      "weather": "rain",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 27,
+      "name": "Neon Cyberpunk Megacity 06",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 223184,
+      "elevationProfile": "downhill",
+      "gravity": -10.153,
+      "surfaceFriction": 1.086,
+      "lightingPreset": "neon",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 28,
+      "name": "Neon Cyberpunk Megacity 07",
+      "biome": "Neon Cyberpunk Megacity",
+      "seed": 231103,
+      "elevationProfile": "mixed",
+      "gravity": -10.329,
+      "surfaceFriction": 1.154,
+      "lightingPreset": "neon",
+      "weather": "rain",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "laser gate",
+        "traffic drone",
+        "energy gap"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 29,
+      "name": "Volcanic Caldera 01",
+      "biome": "Volcanic Caldera",
+      "seed": 239022,
+      "elevationProfile": "rolling",
+      "gravity": -10.595,
+      "surfaceFriction": 0.655,
+      "lightingPreset": "ember",
+      "weather": "ash",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 30,
+      "name": "Volcanic Caldera 02",
+      "biome": "Volcanic Caldera",
+      "seed": 246941,
+      "elevationProfile": "climbing",
+      "gravity": -10.797,
+      "surfaceFriction": 0.698,
+      "lightingPreset": "ember",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 31,
+      "name": "Volcanic Caldera 03",
+      "biome": "Volcanic Caldera",
+      "seed": 254860,
+      "elevationProfile": "stepped",
+      "gravity": -10.998,
+      "surfaceFriction": 0.742,
+      "lightingPreset": "ember",
+      "weather": "ash",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 32,
+      "name": "Volcanic Caldera 04",
+      "biome": "Volcanic Caldera",
+      "seed": 262779,
+      "elevationProfile": "big-air",
+      "gravity": -11.2,
+      "surfaceFriction": 0.785,
+      "lightingPreset": "ember",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 33,
+      "name": "Volcanic Caldera 05",
+      "biome": "Volcanic Caldera",
+      "seed": 270698,
+      "elevationProfile": "technical",
+      "gravity": -11.402,
+      "surfaceFriction": 0.655,
+      "lightingPreset": "ember",
+      "weather": "ash",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 34,
+      "name": "Volcanic Caldera 06",
+      "biome": "Volcanic Caldera",
+      "seed": 278617,
+      "elevationProfile": "downhill",
+      "gravity": -11.603,
+      "surfaceFriction": 0.698,
+      "lightingPreset": "ember",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 35,
+      "name": "Volcanic Caldera 07",
+      "biome": "Volcanic Caldera",
+      "seed": 286536,
+      "elevationProfile": "mixed",
+      "gravity": -11.805,
+      "surfaceFriction": 0.742,
+      "lightingPreset": "ember",
+      "weather": "ash",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "lava vent",
+        "falling basalt",
+        "fire geyser"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 36,
+      "name": "Bioluminescent Jungle 01",
+      "biome": "Bioluminescent Jungle",
+      "seed": 294455,
+      "elevationProfile": "rolling",
+      "gravity": -8.892,
+      "surfaceFriction": 0.846,
+      "lightingPreset": "biolume",
+      "weather": "mist",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 37,
+      "name": "Bioluminescent Jungle 02",
+      "biome": "Bioluminescent Jungle",
+      "seed": 302374,
+      "elevationProfile": "climbing",
+      "gravity": -9.062,
+      "surfaceFriction": 0.902,
+      "lightingPreset": "biolume",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 38,
+      "name": "Bioluminescent Jungle 03",
+      "biome": "Bioluminescent Jungle",
+      "seed": 310293,
+      "elevationProfile": "stepped",
+      "gravity": -9.231,
+      "surfaceFriction": 0.958,
+      "lightingPreset": "biolume",
+      "weather": "mist",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 39,
+      "name": "Bioluminescent Jungle 04",
+      "biome": "Bioluminescent Jungle",
+      "seed": 318212,
+      "elevationProfile": "big-air",
+      "gravity": -9.4,
+      "surfaceFriction": 1.014,
+      "lightingPreset": "biolume",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 40,
+      "name": "Bioluminescent Jungle 05",
+      "biome": "Bioluminescent Jungle",
+      "seed": 326131,
+      "elevationProfile": "technical",
+      "gravity": -9.569,
+      "surfaceFriction": 0.846,
+      "lightingPreset": "biolume",
+      "weather": "mist",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 41,
+      "name": "Bioluminescent Jungle 06",
+      "biome": "Bioluminescent Jungle",
+      "seed": 334050,
+      "elevationProfile": "downhill",
+      "gravity": -9.738,
+      "surfaceFriction": 0.902,
+      "lightingPreset": "biolume",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 42,
+      "name": "Bioluminescent Jungle 07",
+      "biome": "Bioluminescent Jungle",
+      "seed": 341969,
+      "elevationProfile": "mixed",
+      "gravity": -9.908,
+      "surfaceFriction": 0.958,
+      "lightingPreset": "biolume",
+      "weather": "mist",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "vine snare",
+        "spore pod",
+        "root bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 43,
+      "name": "Sunken Coral Reef 01",
+      "biome": "Sunken Coral Reef",
+      "seed": 349888,
+      "elevationProfile": "rolling",
+      "gravity": -3.406,
+      "surfaceFriction": 0.601,
+      "lightingPreset": "underwater",
+      "weather": "bubbles",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 44,
+      "name": "Sunken Coral Reef 02",
+      "biome": "Sunken Coral Reef",
+      "seed": 357807,
+      "elevationProfile": "climbing",
+      "gravity": -3.47,
+      "surfaceFriction": 0.64,
+      "lightingPreset": "underwater",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 45,
+      "name": "Sunken Coral Reef 03",
+      "biome": "Sunken Coral Reef",
+      "seed": 365726,
+      "elevationProfile": "stepped",
+      "gravity": -3.535,
+      "surfaceFriction": 0.68,
+      "lightingPreset": "underwater",
+      "weather": "bubbles",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 46,
+      "name": "Sunken Coral Reef 04",
+      "biome": "Sunken Coral Reef",
+      "seed": 373645,
+      "elevationProfile": "big-air",
+      "gravity": -3.6,
+      "surfaceFriction": 0.719,
+      "lightingPreset": "underwater",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 47,
+      "name": "Sunken Coral Reef 05",
+      "biome": "Sunken Coral Reef",
+      "seed": 381564,
+      "elevationProfile": "technical",
+      "gravity": -3.665,
+      "surfaceFriction": 0.601,
+      "lightingPreset": "underwater",
+      "weather": "bubbles",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 48,
+      "name": "Sunken Coral Reef 06",
+      "biome": "Sunken Coral Reef",
+      "seed": 389483,
+      "elevationProfile": "downhill",
+      "gravity": -3.73,
+      "surfaceFriction": 0.64,
+      "lightingPreset": "underwater",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 49,
+      "name": "Sunken Coral Reef 07",
+      "biome": "Sunken Coral Reef",
+      "seed": 397402,
+      "elevationProfile": "mixed",
+      "gravity": -3.794,
+      "surfaceFriction": 0.68,
+      "lightingPreset": "underwater",
+      "weather": "bubbles",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "coral spikes",
+        "current jet",
+        "pressure gate"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 50,
+      "name": "Mars Colony & Craters 01",
+      "biome": "Mars Colony & Craters",
+      "seed": 405321,
+      "elevationProfile": "rolling",
+      "gravity": -2.933,
+      "surfaceFriction": 0.682,
+      "lightingPreset": "mars",
+      "weather": "dust",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 51,
+      "name": "Mars Colony & Craters 02",
+      "biome": "Mars Colony & Craters",
+      "seed": 413240,
+      "elevationProfile": "climbing",
+      "gravity": -2.988,
+      "surfaceFriction": 0.728,
+      "lightingPreset": "mars",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 52,
+      "name": "Mars Colony & Craters 03",
+      "biome": "Mars Colony & Craters",
+      "seed": 421159,
+      "elevationProfile": "stepped",
+      "gravity": -3.044,
+      "surfaceFriction": 0.772,
+      "lightingPreset": "mars",
+      "weather": "dust",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 53,
+      "name": "Mars Colony & Craters 04",
+      "biome": "Mars Colony & Craters",
+      "seed": 429078,
+      "elevationProfile": "big-air",
+      "gravity": -3.1,
+      "surfaceFriction": 0.818,
+      "lightingPreset": "mars",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 54,
+      "name": "Mars Colony & Craters 05",
+      "biome": "Mars Colony & Craters",
+      "seed": 436997,
+      "elevationProfile": "technical",
+      "gravity": -3.156,
+      "surfaceFriction": 0.682,
+      "lightingPreset": "mars",
+      "weather": "dust",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 55,
+      "name": "Mars Colony & Craters 06",
+      "biome": "Mars Colony & Craters",
+      "seed": 444916,
+      "elevationProfile": "downhill",
+      "gravity": -3.212,
+      "surfaceFriction": 0.728,
+      "lightingPreset": "mars",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 56,
+      "name": "Mars Colony & Craters 07",
+      "biome": "Mars Colony & Craters",
+      "seed": 452835,
+      "elevationProfile": "mixed",
+      "gravity": -3.267,
+      "surfaceFriction": 0.772,
+      "lightingPreset": "mars",
+      "weather": "dust",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "meteor shard",
+        "crater lip",
+        "rover wreck"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 57,
+      "name": "Floating Sky Islands 01",
+      "biome": "Floating Sky Islands",
+      "seed": 460754,
+      "elevationProfile": "rolling",
+      "gravity": -6.622,
+      "surfaceFriction": 0.637,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 58,
+      "name": "Floating Sky Islands 02",
+      "biome": "Floating Sky Islands",
+      "seed": 468673,
+      "elevationProfile": "climbing",
+      "gravity": -6.748,
+      "surfaceFriction": 0.679,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 59,
+      "name": "Floating Sky Islands 03",
+      "biome": "Floating Sky Islands",
+      "seed": 476592,
+      "elevationProfile": "stepped",
+      "gravity": -6.874,
+      "surfaceFriction": 0.721,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 60,
+      "name": "Floating Sky Islands 04",
+      "biome": "Floating Sky Islands",
+      "seed": 484511,
+      "elevationProfile": "big-air",
+      "gravity": -7.0,
+      "surfaceFriction": 0.763,
+      "lightingPreset": "aurora",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 61,
+      "name": "Floating Sky Islands 05",
+      "biome": "Floating Sky Islands",
+      "seed": 492430,
+      "elevationProfile": "technical",
+      "gravity": -7.126,
+      "surfaceFriction": 0.637,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 62,
+      "name": "Floating Sky Islands 06",
+      "biome": "Floating Sky Islands",
+      "seed": 500349,
+      "elevationProfile": "downhill",
+      "gravity": -7.252,
+      "surfaceFriction": 0.679,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 63,
+      "name": "Floating Sky Islands 07",
+      "biome": "Floating Sky Islands",
+      "seed": 508268,
+      "elevationProfile": "mixed",
+      "gravity": -7.378,
+      "surfaceFriction": 0.721,
+      "lightingPreset": "aurora",
+      "weather": "wind",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "cloud gap",
+        "wind shear",
+        "falling island"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 64,
+      "name": "Haunted Gothic Valley 01",
+      "biome": "Haunted Gothic Valley",
+      "seed": 516187,
+      "elevationProfile": "rolling",
+      "gravity": -9.271,
+      "surfaceFriction": 0.801,
+      "lightingPreset": "moon",
+      "weather": "fog",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 65,
+      "name": "Haunted Gothic Valley 02",
+      "biome": "Haunted Gothic Valley",
+      "seed": 524106,
+      "elevationProfile": "climbing",
+      "gravity": -9.447,
+      "surfaceFriction": 0.854,
+      "lightingPreset": "moon",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 66,
+      "name": "Haunted Gothic Valley 03",
+      "biome": "Haunted Gothic Valley",
+      "seed": 532025,
+      "elevationProfile": "stepped",
+      "gravity": -9.624,
+      "surfaceFriction": 0.906,
+      "lightingPreset": "moon",
+      "weather": "fog",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 67,
+      "name": "Haunted Gothic Valley 04",
+      "biome": "Haunted Gothic Valley",
+      "seed": 539944,
+      "elevationProfile": "big-air",
+      "gravity": -9.8,
+      "surfaceFriction": 0.959,
+      "lightingPreset": "moon",
+      "weather": "storm",
+      "destructiblePropDensity": 0.185,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    },
+    {
+      "id": 68,
+      "name": "Haunted Gothic Valley 05",
+      "biome": "Haunted Gothic Valley",
+      "seed": 547863,
+      "elevationProfile": "technical",
+      "gravity": -9.976,
+      "surfaceFriction": 0.801,
+      "lightingPreset": "moon",
+      "weather": "fog",
+      "destructiblePropDensity": 0.08,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.22,
+      "boostPadCount": 2,
+      "bridgeCount": 0
+    },
+    {
+      "id": 69,
+      "name": "Haunted Gothic Valley 06",
+      "biome": "Haunted Gothic Valley",
+      "seed": 555782,
+      "elevationProfile": "downhill",
+      "gravity": -10.153,
+      "surfaceFriction": 0.854,
+      "lightingPreset": "moon",
+      "weather": "wind",
+      "destructiblePropDensity": 0.115,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.26,
+      "boostPadCount": 3,
+      "bridgeCount": 1
+    },
+    {
+      "id": 70,
+      "name": "Haunted Gothic Valley 07",
+      "biome": "Haunted Gothic Valley",
+      "seed": 563701,
+      "elevationProfile": "mixed",
+      "gravity": -10.329,
+      "surfaceFriction": 0.906,
+      "lightingPreset": "moon",
+      "weather": "fog",
+      "destructiblePropDensity": 0.15,
+      "hazards": [
+        "spectral gate",
+        "grave boulder",
+        "broken bridge"
+      ],
+      "coinDensity": 0.18,
+      "boostPadCount": 1,
+      "bridgeCount": 0
+    }
+  ]
+}

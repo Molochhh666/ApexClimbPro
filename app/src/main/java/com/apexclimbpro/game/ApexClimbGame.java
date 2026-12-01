@@ -1,0 +1,218 @@
+package com.apexclimbpro.game;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.physics.box2d.*;
+import box2dLight.ConeLight;
+import box2dLight.PointLight;
+import box2dLight.RayHandler;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+public final class ApexClimbGame extends ApplicationAdapter {
+    private static final float PPM=32f, STEP=1f/60f;
+    private SpriteBatch batch; private ShapeRenderer shapes; private OrthographicCamera camera; private BitmapFont font;
+    private ShaderProgram bloomShader, vignetteShader; private RayHandler rayHandler; private World world; private Body terrainBody;
+    private Texture[] backgrounds=new Texture[6]; private int loadedBackgroundBiome=-1; private Texture[] groundTexture, edgeTexture; private Texture tire, spring, helmet, driverSuit, glow, coinGlow, boostGlow, smoke, spark, crateTexture, glassTexture, boulderTexture, coinTexture, exhaustTexture;
+    private final List<Texture> vehicleTextures=new ArrayList<>(); private final List<Body> props=new ArrayList<>(); private final List<Body> coinBodies=new ArrayList<>(); private final List<Vector2> terrainPoints=new ArrayList<>();
+    private final List<Vector3> ghostFrames=new ArrayList<>(); private final List<Vector3> previousGhost=new ArrayList<>(); private final List<Body> pendingDeactivate=new ArrayList<>(); private final Deque<Vector2> replayFrames=new ArrayDeque<>();
+    private ContentCatalog catalog; private VehicleSpec selectedSpec; private ContentCatalog.TrackSpec track; private Vehicle vehicle, rival;
+    private AudioEngine audio; private WeatherSystem weather; private Preferences prefs;
+    private ConeLight headlight; private PointLight underglow, brakeLight; private Body hazardBody;
+    private enum Screen { MENU, PLAYING, GARAGE, PAUSED, CRASHED } private Screen screen=Screen.MENU;
+    private enum Mode { ENDLESS, GHOST, RIVAL, HAZARD, STUNT } private Mode mode=Mode.ENDLESS;
+    private int vehicleIndex=0,trackIndex=0,coins=25000,upgradeEngine=1,upgradeSuspension=1,upgradeTires=1,upgradeAbility=1,upgradeCage=1;
+    private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f;
+    private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
+    private int flips=0,lastFlipCount=0; private float previousAngle=0f,angleAccum=0f;
+    private String currentBiome="Alpine Highlands"; private float timeSinceGhost=0f;
+
+    private static final String VERT="attribute vec4 a_position; attribute vec4 a_color; attribute vec2 a_texCoord0; uniform mat4 u_projTrans; varying vec4 v_color; varying vec2 v_texCoords; void main(){v_color=a_color;v_texCoords=a_texCoord0;gl_Position=u_projTrans*a_position;}";
+
+    private static final class Vehicle { Body chassis, torso, head; final List<Body>wheels=new ArrayList<>(); final List<Joint> joints=new ArrayList<>(); VehicleSpec spec; Texture skin; float angleAtStart; }
+
+    @Override public void create(){
+        Box2D.init(); Gdx.graphics.setVSync(true); batch=new SpriteBatch(); shapes=new ShapeRenderer(); camera=new OrthographicCamera(); camera.setToOrtho(false, Gdx.graphics.getWidth()/PPM, Gdx.graphics.getHeight()/PPM);
+        font=new BitmapFont(); font.getData().setScale(0.72f); prefs=Gdx.app.getPreferences("apex-climb-pro"); coins=prefs.getInteger("coins",25000);
+        catalog=new ContentCatalog(); selectedSpec=catalog.vehicles.get(0); track=catalog.tracks.get(0);
+        loadTextures(); initShaders(); audio=new AudioEngine(); audio.create(selectedSpec.vehicleClass,track.biome);
+        weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
+        Gdx.input.setInputProcessor(new InputAdapter(){
+            @Override public boolean touchDown(int x,int y,int pointer,int button){handleTouch(x,y);return true;}
+            @Override public boolean touchUp(int x,int y,int pointer,int button){accelerate=false;brake=false;abilityPressed=false;return true;}
+            @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)screen=Screen.PAUSED;else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
+            @Override public boolean keyUp(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;return true;}
+        });
+        buildWorld();
+    }
+
+    private void loadTextures(){
+        for(int i=1;i<=6;i++)vehicleTextures.add(new Texture(Gdx.files.internal("images/vehicles/chassis_"+i+".png")));
+        tire=new Texture(Gdx.files.internal("images/vehicles/tire_tread.png"));spring=new Texture(Gdx.files.internal("images/vehicles/shock_spring.png"));helmet=new Texture(Gdx.files.internal("images/vehicles/driver_helmet.png"));driverSuit=new Texture(Gdx.files.internal("images/vehicles/driver_suit.png"));
+        glow=new Texture(Gdx.files.internal("images/effects/glow.png"));coinGlow=new Texture(Gdx.files.internal("images/effects/coin_glow.png"));boostGlow=new Texture(Gdx.files.internal("images/effects/boost_glow.png"));smoke=new Texture(Gdx.files.internal("images/effects/smoke.png"));spark=new Texture(Gdx.files.internal("images/effects/spark.png"));crateTexture=new Texture(Gdx.files.internal("images/effects/crate_wood.png"));glassTexture=new Texture(Gdx.files.internal("images/effects/glass_barrier.png"));boulderTexture=new Texture(Gdx.files.internal("images/effects/boulder.png"));coinTexture=new Texture(Gdx.files.internal("images/effects/coin.png"));exhaustTexture=new Texture(Gdx.files.internal("images/vehicles/exhaust_flame.png"));
+        loadBiomeBackground((track.id-1)/7);
+        groundTexture=new Texture[10]; edgeTexture=new Texture[10];for(int i=0;i<10;i++){groundTexture[i]=new Texture(Gdx.files.internal(String.format("images/biomes/ground_%02d.png",i+1)));edgeTexture[i]=new Texture(Gdx.files.internal(String.format("images/biomes/edge_%02d.png",i+1)));}
+        tire.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+    }
+    private void loadBiomeBackground(int biomeIndex){if(loadedBackgroundBiome==biomeIndex&&backgrounds[0]!=null)return;for(Texture t:backgrounds)if(t!=null)t.dispose();for(int layer=1;layer<=6;layer++){backgrounds[layer-1]=new Texture(Gdx.files.internal("images/backgrounds/biome_"+String.format("%02d",biomeIndex+1)+"_layer_"+layer+".png"));backgrounds[layer-1].setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);}loadedBackgroundBiome=biomeIndex;}
+    private void initShaders(){
+        ShaderProgram.pedantic=false;
+        bloomShader=new ShaderProgram(Gdx.files.internal("shaders/batch.vert"),Gdx.files.internal("shaders/bloom_glow.frag"));
+        vignetteShader=new ShaderProgram(Gdx.files.internal("shaders/batch.vert"),Gdx.files.internal("shaders/vignette_speed.frag"));
+        if(!bloomShader.isCompiled())Gdx.app.error("Apex","Bloom shader compile: "+bloomShader.getLog());
+        if(!vignetteShader.isCompiled())Gdx.app.error("Apex","Vignette shader compile: "+vignetteShader.getLog());
+    }
+
+    private void buildWorld(){
+        loadBiomeBackground((track.id-1)/7);if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();} props.clear(); coinBodies.clear(); pendingDeactivate.clear(); hazardBody=null;
+        world=new World(new Vector2(0,track.gravity),true);world.setContactListener(new ContactListener(){
+            @Override public void beginContact(Contact c){Object a=c.getFixtureA().getBody().getUserData(),b=c.getFixtureB().getBody().getUserData();if("coin".equals(a)||"coin".equals(b)){Body coin="coin".equals(a)?c.getFixtureA().getBody():c.getFixtureB().getBody();if(!"collectedCoin".equals(coin.getUserData())){coin.setUserData("collectedCoin");pendingDeactivate.add(coin);coins+=doubleCoins?20:10;audio.play("coin_chime");}}if("boost".equals(a)||"boost".equals(b)){boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");}if(a instanceof String && ((String)a).startsWith("power_") || b instanceof String && ((String)b).startsWith("power_")){Body power=((String.valueOf(a)).startsWith("power_")?c.getFixtureA().getBody():c.getFixtureB().getBody());String type=String.valueOf(power.getUserData());if(!"collectedPower".equals(type)){if(type.equals("power_magnet"))magnet=true;if(type.equals("power_shield"))shield=true;if(type.equals("power_double"))doubleCoins=true;if(type.equals("power_grip"))superGrip=true;power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");}}}
+            @Override public void endContact(Contact c){} @Override public void preSolve(Contact c,Manifold old){}
+            @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f/upgradeCage&&!shield){crash();}else if(head&&total>4.4f/upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
+        });
+        createTerrain(); createProps();
+        vehicle=createVehicle(selectedSpec,1.8f,2.2f); if(mode==Mode.HAZARD)createHazard();
+        if(mode==Mode.RIVAL)rival=createVehicle(catalog.vehicles.get(5),-1.6f,2.6f);else rival=null;
+        rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.45f,0.48f,0.58f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
+        headlight=new ConeLight(rayHandler,96,new Color(0.72f,0.88f,1f,0.76f),22f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,0f,28f);headlight.setSoft(true);headlight.setSoftnessLength(2.2f);
+        underglow=new PointLight(rayHandler,48,new Color(0.08f,0.72f,1f,0.72f),4f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y-0.4f);underglow.setSoft(true);
+        brakeLight=new PointLight(rayHandler,24,new Color(1f,0.12f,0.08f,0.5f),2.5f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y);brakeLight.setSoft(true);
+        weather.setWeather(track.weather); camera.position.set(0,4,0);camera.update();
+    }
+
+    private void createTerrain(){
+        terrainPoints.clear(); java.util.Random r=new java.util.Random(track.seed);
+        float x=-24f; for(int i=0;i<250;i++){float nx=x+i*1.7f;float base=1.2f+(float)Math.sin((i+track.seed%17)*0.20f)*0.85f+(float)Math.sin(i*0.047f)*1.6f;
+            if(track.profile.equals("climbing"))base+=i*0.009f; if(track.profile.equals("downhill"))base-=i*0.006f; if(track.profile.equals("big-air"))base+=(i%34<8?Math.sin((i%34)/8f*Math.PI)*2.2f:0); if(track.profile.equals("stepped"))base+=Math.floor(i/12f)*0.13f;
+            terrainPoints.add(new Vector2(nx,base));}
+        BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;terrainBody=world.createBody(bd);ChainShape chain=new ChainShape();Vector2[] verts=terrainPoints.toArray(new Vector2[0]);chain.createChain(verts);FixtureDef fd=new FixtureDef();fd.shape=chain;fd.friction=track.friction;fd.restitution=0.05f;terrainBody.createFixture(fd);chain.dispose();terrainBody.setUserData("terrain");
+    }
+    private void createHazard(){BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(vehicle.chassis.getPosition().x-15f,vehicle.chassis.getPosition().y+2.5f);d.bullet=true;d.linearDamping=0.08f;hazardBody=world.createBody(d);CircleShape s=new CircleShape();s.setRadius(1.35f);FixtureDef f=new FixtureDef();f.shape=s;f.density=5.0f;f.friction=0.95f;f.restitution=0.15f;hazardBody.createFixture(f);s.dispose();hazardBody.setUserData("chaseHazard");}
+    private void createProps(){
+        java.util.Random r=new java.util.Random(track.seed*3L);
+        for(int i=0;i<34;i++){float x=12+i*7.5f+r.nextFloat()*2f;float y=getTerrainHeight(x)+0.7f+r.nextFloat()*1.5f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);d.angularDamping=0.15f;Body b=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.35f+r.nextFloat()*0.3f,0.35f+r.nextFloat()*0.35f);FixtureDef f=new FixtureDef();f.shape=sh;f.density=1.2f;f.friction=0.7f;f.restitution=0.08f;b.createFixture(f);sh.dispose();b.setUserData(i%4==0?"glass":"crate");props.add(b);}
+        for(int i=0;i<8;i++){float x=38+i*31f;float y=getTerrainHeight(x)+1.0f;BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);Body rock=world.createBody(bd);CircleShape cs=new CircleShape();cs.setRadius(0.58f+(i%3)*0.14f);FixtureDef rf=new FixtureDef();rf.shape=cs;rf.density=2.7f;rf.friction=0.92f;rf.restitution=0.12f;rock.createFixture(rf);cs.dispose();rock.setUserData("boulder");props.add(rock);}
+        for(int i=0;i<48;i++){float x=10+i*5.2f;float y=getTerrainHeight(x)+1.6f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.KinematicBody;d.position.set(x,y);Body b=world.createBody(d);CircleShape c=new CircleShape();c.setRadius(0.12f);FixtureDef f=new FixtureDef();f.shape=c;f.isSensor=true;b.createFixture(f);c.dispose();b.setUserData("coin");coinBodies.add(b);}
+        String[] powerTypes={"power_magnet","power_shield","power_double","power_grip"};for(int i=0;i<powerTypes.length;i++){float x=54+i*47;float y=getTerrainHeight(x)+1.8f;BodyDef pd=new BodyDef();pd.type=BodyDef.BodyType.StaticBody;pd.position.set(x,y);Body power=world.createBody(pd);CircleShape ps=new CircleShape();ps.setRadius(0.28f);FixtureDef pf=new FixtureDef();pf.shape=ps;pf.isSensor=true;power.createFixture(pf);ps.dispose();power.setUserData(powerTypes[i]);props.add(power);}
+        for(int i=0;i<5;i++){float x=26+i*40;float y=getTerrainHeight(x)+0.35f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.StaticBody;d.position.set(x,y);Body b=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.95f,0.16f);FixtureDef f=new FixtureDef();f.shape=sh;f.isSensor=true;b.createFixture(f);sh.dispose();b.setUserData("boost");props.add(b);}
+        // A short linked suspension bridge is built from dynamic planks and revolute hinges.
+        for(int i=0;i<5;i++){float x=92+i*0.85f;float y=getTerrainHeight(x)+2.3f;BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(x,y);Body plank=world.createBody(d);PolygonShape sh=new PolygonShape();sh.setAsBox(0.44f,0.10f);FixtureDef f=new FixtureDef();f.shape=sh;f.density=1.6f;f.friction=0.8f;plank.createFixture(f);sh.dispose();if(i==0){BodyDef anchorD=new BodyDef();anchorD.type=BodyDef.BodyType.StaticBody;anchorD.position.set(x-0.43f,y);Body anchor=world.createBody(anchorD);RevoluteJointDef jd=new RevoluteJointDef();jd.initialize(anchor,plank,new Vector2(x-0.43f,y));jd.enableLimit=true;jd.lowerAngle=-0.34f;jd.upperAngle=0.34f;world.createJoint(jd);}else{Body prev=props.get(props.size()-1);RevoluteJointDef jd=new RevoluteJointDef();jd.initialize(prev,plank,new Vector2(x-0.43f,y));jd.enableLimit=true;jd.lowerAngle=-0.34f;jd.upperAngle=0.34f;world.createJoint(jd);}props.add(plank);}
+    }
+    private float getTerrainHeight(float x){if(terrainPoints.isEmpty())return 1f;int idx=MathUtils.clamp((int)((x+24f)/1.7f),0,terrainPoints.size()-2);Vector2 a=terrainPoints.get(idx),b=terrainPoints.get(idx+1);return MathUtils.lerp(a.y,b.y,MathUtils.clamp((x-a.x)/(b.x-a.x),0,1));}
+
+    private Vehicle createVehicle(VehicleSpec spec,float x,float y){
+        Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));
+        BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.DynamicBody;bd.position.set(x,y);bd.allowSleep=false;bd.linearDamping=0.06f;bd.angularDamping=0.42f;bd.bullet=true;v.chassis=world.createBody(bd);
+        PolygonShape box=new PolygonShape();box.setAsBox(spec.bodyWidth*0.5f,spec.bodyHeight*0.5f);FixtureDef chassisFd=new FixtureDef();chassisFd.shape=box;chassisFd.density=2.1f*spec.massScale;chassisFd.friction=0.55f;chassisFd.restitution=0.05f;v.chassis.createFixture(chassisFd);box.dispose();v.chassis.setUserData("chassis");
+        int count=spec.wheelCount>=6?3:(spec.wheelCount>=4?2:1);
+        for(int i=0;i<count;i++){for(int side=0;side<2;side++){float wx=x+(i-(count-1)*0.5f)*spec.bodyWidth*0.36f;float wy=y-spec.bodyHeight*0.5f-spec.wheelRadius*0.70f+tuneHeight;BodyDef wd=new BodyDef();wd.type=BodyDef.BodyType.DynamicBody;wd.position.set(wx,wy);wd.allowSleep=false;wd.angularDamping=0.25f;Body wheel=world.createBody(wd);CircleShape circle=new CircleShape();circle.setRadius(spec.wheelRadius);FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;wheel.createFixture(wfd);circle.dispose();wheel.setUserData("wheel");WheelJointDef wjd=new WheelJointDef();wjd.initialize(v.chassis,wheel,new Vector2(wx,wy),new Vector2(0,1));wjd.frequencyHz=Math.max(1f,spec.suspensionFrequency*upgradeSuspension*tuneStiffness);wjd.dampingRatio=spec.dampingRatio;wjd.enableMotor=true;wjd.motorSpeed=0;wjd.maxMotorTorque=spec.engineTorque*upgradeEngine*3.2f;Joint joint=world.createJoint(wjd);v.wheels.add(wheel);v.joints.add(joint);}}
+        // Ragdoll driver: torso and helmet are distinct rigid bodies with spring-return revolute joints.
+        BodyDef td=new BodyDef();td.type=BodyDef.BodyType.DynamicBody;td.position.set(x,y+spec.bodyHeight*0.62f);td.linearDamping=0.25f;v.torso=world.createBody(td);PolygonShape torsoShape=new PolygonShape();torsoShape.setAsBox(0.16f,0.29f);FixtureDef tfd=new FixtureDef();tfd.shape=torsoShape;tfd.density=0.28f;tfd.filter.groupIndex=-2;v.torso.createFixture(tfd);torsoShape.dispose();v.torso.setUserData("driverTorso");
+        BodyDef hd=new BodyDef();hd.type=BodyDef.BodyType.DynamicBody;hd.position.set(x,y+spec.bodyHeight*0.62f+0.42f);hd.linearDamping=0.18f;hd.bullet=true;v.head=world.createBody(hd);CircleShape hs=new CircleShape();hs.setRadius(0.20f);FixtureDef hfd=new FixtureDef();hfd.shape=hs;hfd.density=0.12f;hfd.filter.groupIndex=-2;v.head.createFixture(hfd);hs.dispose();v.head.setUserData("driverHead");
+        RevoluteJointDef rj=new RevoluteJointDef();rj.initialize(v.chassis,v.torso,new Vector2(x,y+spec.bodyHeight*0.42f));rj.enableLimit=true;rj.lowerAngle=-0.34f;rj.upperAngle=0.34f;rj.enableMotor=true;rj.motorSpeed=0;rj.maxMotorTorque=1.8f*upgradeCage;world.createJoint(rj);
+        RevoluteJointDef hj=new RevoluteJointDef();hj.initialize(v.torso,v.head,new Vector2(x,y+spec.bodyHeight*0.62f+0.18f));hj.enableLimit=true;hj.lowerAngle=-0.30f;hj.upperAngle=0.30f;hj.enableMotor=true;hj.motorSpeed=0;hj.maxMotorTorque=0.8f*upgradeCage;world.createJoint(hj);
+        return v;
+    }
+
+    private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
+        if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));mode=Mode.values()[m];}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);}}}
+        else if(screen==Screen.GARAGE){if(nx<0.18f){vehicleIndex=(vehicleIndex+catalog.vehicles.size()-1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(nx>0.82f){vehicleIndex=(vehicleIndex+1)%catalog.vehicles.size();selectedSpec=catalog.vehicles.get(vehicleIndex);}else if(ny>0.50f&&ny<0.67f){if(nx<0.34f)tuneStiffness=0.65f+nx*3.2f;else if(nx<0.67f)tuneHeight=(nx-0.34f)*1.5f-0.25f;else tuneGrip=0.65f+(nx-0.67f)*2.5f;}else if(ny<0.10f)screen=Screen.MENU;else if(ny<0.18f){int price=280*upgradeCage;if(coins>=price&&upgradeCage<20){coins-=price;upgradeCage++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.26f){int price=260*upgradeAbility;if(coins>=price&&upgradeAbility<20){coins-=price;upgradeAbility++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.34f){int price=200*upgradeTires;if(coins>=price&&upgradeTires<20){coins-=price;upgradeTires++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.42f){int price=220*upgradeSuspension;if(coins>=price&&upgradeSuspension<20){coins-=price;upgradeSuspension++;prefs.putInteger("coins",coins).flush();}}else if(ny<0.50f){int price=250*upgradeEngine;if(coins>=price&&upgradeEngine<20){coins-=price;upgradeEngine++;prefs.putInteger("coins",coins).flush();}}}
+        else if(screen==Screen.PAUSED){if(ny<0.55f)screen=Screen.PLAYING;else if(nx<0.5f)screen=Screen.MENU;else startRun();}
+        else if(screen==Screen.CRASHED){if(nx<0.5f)screen=Screen.MENU;else startRun();}
+        else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
+    }
+
+    private void startRun(){screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;previousGhost.clear();previousGhost.addAll(ghostFrames);ghostFrames.clear();replayFrames.clear();lastX=0f;timeSinceGhost=0f;buildWorld();}
+    private void crash(){if(screen!=Screen.PLAYING)return;screen=Screen.CRASHED;crashTimer=0;coins+=Math.max(0,(int)(vehicle.chassis.getPosition().x*0.25f));prefs.putInteger("coins",coins).flush();audio.play("crate_smash");shake=0.65f;}
+
+    @Override public void render(){float raw=Gdx.graphics.getDeltaTime();float dt=Math.min(raw,0.033f);elapsed+=dt;float simDt=dt*bulletTime;
+        if(screen==Screen.PLAYING){updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
+        Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
+        updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
+        renderWorld();renderLighting(dt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
+        if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume   •   Left: menu   •   Right: restart");
+        if(screen==Screen.CRASHED)renderOverlay("WIPEOUT","Tap left for garage/menu   •   Tap right to retry");
+    }
+
+    private void updateGame(float dt,float realDt){
+        runTime+=realDt;dayCycle+=realDt*0.025f;abilityCooldown=Math.max(0,abilityCooldown-dt);if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
+        float motor=(accelerate?1f:0f)-(brake?0.55f:0f);float torque=vehicle.spec.engineTorque*upgradeEngine*3.2f*(1f+boostTimer*0.8f);
+        for(Joint j:vehicle.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:motor<0?vehicle.spec.topSpeed*0.45f:0);w.setMaxMotorTorque(torque);}
+        if(rival!=null){float rMotor=1f;for(Joint j:rival.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(-rival.spec.topSpeed*0.82f);w.setMaxMotorTorque(rival.spec.engineTorque*2.6f);}}
+        boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,camera.position);
+        float speed=vehicle.chassis.getLinearVelocity().len();if(speed>8f){airTime+=dt;}else if(airTime>0.8f){int gained=(int)(airTime/0.75f);stuntScore+=gained*125*combo;combo=Math.min(5f,combo+0.5f);comboTimer=2.8f;audio.play("stunt_fanfare");airTime=0;}else airTime=0;
+        float angle=vehicle.chassis.getAngle();float delta=MathUtils.atan2(MathUtils.sin(angle-previousAngle),MathUtils.cos(angle-previousAngle));angleAccum+=delta;previousAngle=angle;if(Math.abs(angleAccum)>MathUtils.PI*2f){flips++;angleAccum=0;combo=Math.min(6f,combo+0.8f);stuntScore+=400*combo;audio.play("stunt_fanfare");}
+        comboTimer=Math.max(0,comboTimer-realDt);if(comboTimer==0)combo=1;
+        if(mode==Mode.HAZARD&&hazardBody!=null){hazardBody.applyForceToCenter(new Vector2(12f,0.4f),true);if(hazardBody.getPosition().dst(vehicle.chassis.getPosition())<2.45f)crash();}
+        if(mode==Mode.STUNT)stuntScore+=Math.max(0,speed-4f)*dt*2.2f;
+        if(mode==Mode.GHOST){timeSinceGhost+=realDt;if(timeSinceGhost>0.08f){ghostFrames.add(new Vector3(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,vehicle.chassis.getAngle()));timeSinceGhost=0;}}
+        replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
+        for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,6,2);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();prefs.putInteger("coins",coins);float x=vehicle.chassis.getPosition().x;if(x-lastX>100f){coins+=10;prefs.putInteger("coins",coins).flush();lastX=x;}
+        speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
+        if(vehicle.chassis.getPosition().y<-7f||vehicle.chassis.getPosition().x>400f){if(mode==Mode.ENDLESS){trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);buildWorld();}else crash();}
+        audio.update(speed,vehicle.spec.topSpeed);if(shake>0)shake=Math.max(0,shake-realDt);
+    }
+    private void activateAbility(){abilityCooldown=vehicle.spec.abilityCooldown/(1f+0.08f*upgradeAbility);abilityCharge=0;String a=vehicle.spec.ability.toLowerCase();
+        if(a.contains("grip")||a.contains("anchor")||a.contains("claw")){superGrip=true;boostTimer=2.4f;}else if(a.contains("jump")||a.contains("hop")||a.contains("leap")||a.contains("kick")){vehicle.chassis.applyLinearImpulse(new Vector2(1.2f,vehicle.spec.engineTorque*0.18f),vehicle.chassis.getWorldCenter(),true);}else if(a.contains("cannon")||a.contains("blast")||a.contains("recoil")){vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.22f,2.5f),vehicle.chassis.getWorldCenter(),true);}else{boostTimer=2.6f;vehicle.chassis.applyLinearImpulse(new Vector2(vehicle.spec.engineTorque*0.10f,0.45f),vehicle.chassis.getWorldCenter(),true);}audio.play("turbo_hiss");}
+
+    private void updateCamera(float dt){if(vehicle==null)return;float speed=vehicle.chassis.getLinearVelocity().len();Vector2 p=vehicle.chassis.getPosition();float targetX=p.x+2.8f+vehicle.chassis.getLinearVelocity().x*0.32f;float targetY=p.y+2.6f;camera.position.x=MathUtils.lerp(camera.position.x,targetX,Math.min(1,dt*4.5f));camera.position.y=MathUtils.lerp(camera.position.y,targetY,Math.min(1,dt*3.2f));camera.zoom=MathUtils.lerp(camera.zoom,1f+Math.min(0.22f,speed*0.012f),dt*1.8f);camera.up.set(0,1,0);camera.rotate(-vehicle.chassis.getAngle()*0.045f,0,0,1);if(shake>0){camera.position.x+=MathUtils.random(-shake,shake);camera.position.y+=MathUtils.random(-shake,shake);}}
+
+    private void renderBackdrop(){Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);batch.setProjectionMatrix(camera.combined);batch.begin();for(int i=0;i<6;i++){batch.setColor(1,1,1,0.94f);batch.draw(backgrounds[i],-18f+i*0.08f,-6f+i*0.2f,40f,24f);}batch.setColor(1,1,1,1);batch.end();}
+    private void renderMenu(){shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(new Color(0.025f,0.05f,0.1f,0.9f));shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.setColor(new Color(0.1f,0.68f,0.9f,0.95f));shapes.rect(0,Gdx.graphics.getHeight()*0.80f,Gdx.graphics.getWidth(),4);shapes.setColor(new Color(0.1f,0.4f,0.7f,0.22f));shapes.rect(Gdx.graphics.getWidth()*0.05f,Gdx.graphics.getHeight()*0.08f,Gdx.graphics.getWidth()*0.90f,Gdx.graphics.getHeight()*0.65f);shapes.end();
+        batch.getProjectionMatrix().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());batch.begin();font.getData().setScale(1.25f);font.setColor(Color.WHITE);font.draw(batch,"APEX CLIMB PRO",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.88f);font.getData().setScale(0.62f);font.setColor(new Color(0.46f,0.85f,1f,1f));font.draw(batch,"PHYSICS • STUNTS • OFF-ROAD",Gdx.graphics.getWidth()*0.075f,Gdx.graphics.getHeight()*0.82f);
+        String[] modes={"ENDLESS","GHOST TRIAL","AI RIVAL","HAZARD ESCAPE","STUNT ARENA"};for(int i=0;i<modes.length;i++){float x=Gdx.graphics.getWidth()*(0.07f+i*0.18f);font.setColor(i==mode.ordinal()?Color.WHITE:new Color(0.52f,0.66f,0.79f,1));font.draw(batch,modes[i],x,Gdx.graphics.getHeight()*0.68f);}
+        font.setColor(Color.WHITE);font.getData().setScale(0.9f);font.draw(batch,"TAP TO START RUN",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.50f);font.setColor(new Color(0.68f,0.78f,0.9f,1));font.getData().setScale(0.62f);font.draw(batch,"Garage  •  30 unlocked vehicles  •  Infinite fuel",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.40f);font.draw(batch,"Track: "+track.name+"  |  Track "+track.id+" / 70",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.32f);font.draw(batch,"Coins: "+coins+"     Tap lower left for garage • lower right to change track",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.20f);font.getData().setScale(0.52f);font.draw(batch,"Touch controls: left brake • right throttle • center ability     Keyboard: A/D + Space",Gdx.graphics.getWidth()*0.07f,Gdx.graphics.getHeight()*0.11f);batch.end();
+        if(screen==Screen.GARAGE)renderGarage();}
+    private void renderGarage(){shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(0.02f,0.04f,0.08f,0.94f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();batch.begin();font.getData().setScale(1.0f);font.setColor(Color.WHITE);font.draw(batch,"PRO GARAGE",Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.86f);font.getData().setScale(0.78f);font.draw(batch,selectedSpec.name+"  •  "+selectedSpec.vehicleClass,Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.73f);font.getData().setScale(0.58f);font.setColor(new Color(0.55f,0.88f,1,1));font.draw(batch,"PRO TUNING  |  Stiffness "+String.format("%.2f",tuneStiffness)+"   Ride height "+String.format("%.2f",tuneHeight)+"   Tire grip "+String.format("%.2f",tuneGrip),Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.62f);font.draw(batch,"Engine Lv."+upgradeEngine+"     Suspension Lv."+upgradeSuspension+"     Tires Lv."+upgradeTires,Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.44f);font.draw(batch,"Special Lv."+upgradeAbility+"     Roll Cage Lv."+upgradeCage+"     Ability: "+selectedSpec.ability,Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.34f);font.setColor(Color.WHITE);font.draw(batch,"Coins: "+coins+"   •   Tap center upgrade rows; tap top tuning band to adjust sliders",Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.22f);font.draw(batch,"Tap left / right to browse 30 vehicles  •  Tap bottom to return",Gdx.graphics.getWidth()*0.08f,Gdx.graphics.getHeight()*0.10f);batch.end();}
+
+    private void renderWorld(){
+        int biomeIndex=Math.min(9,Math.max(0,track.id-1)/7);
+        batch.setProjectionMatrix(camera.combined);if(vignetteShader!=null&&vignetteShader.isCompiled()){batch.setShader(vignetteShader);vignetteShader.bind();vignetteShader.setUniformf("u_resolution",Gdx.graphics.getWidth(),Gdx.graphics.getHeight());vignetteShader.setUniformf("u_speed",vehicle.chassis.getLinearVelocity().len()*PPM);vignetteShader.setUniformf("u_time",elapsed);vignetteShader.setUniformf("u_biomeTint",0.82f+biomeIndex*0.02f,0.92f,1.0f-biomeIndex*0.025f);}
+        batch.begin();for(int i=0;i<6;i++){batch.setColor(1,1,1,0.92f);batch.draw(backgrounds[i],camera.position.x*(0.08f+i*0.035f)-18f,camera.position.y*(0.03f+i*0.02f)-3f,42f,22f);}batch.setColor(Color.WHITE);
+        Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];int start=Math.max(0,(int)((camera.position.x-22+24)/1.7f));int end=Math.min(terrainPoints.size()-1,(int)((camera.position.x+28+24)/1.7f));
+        for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
+        for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
+        for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>camera.position.x-20&&coin.getPosition().x<camera.position.x+25){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
+        renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
+        if(mode==Mode.GHOST&&!previousGhost.isEmpty()){batch.setColor(0.22f,0.92f,1f,0.38f);Vector3 g=previousGhost.get(Math.min(previousGhost.size()-1,(int)(runTime*12)%previousGhost.size()));batch.draw(glow,g.x-0.75f,g.y-0.4f,0.75f,0.4f,1.5f,0.8f,1f,1f,g.z*MathUtils.radiansToDegrees,0,0,glow.getWidth(),glow.getHeight(),false,false);}batch.setColor(Color.WHITE);
+        weather.render(batch,camera.position);if(replayMode){batch.setColor(0.2f,0.8f,1f,0.30f);for(Vector2 rp:replayFrames)batch.draw(glow,rp.x-0.12f,rp.y-0.12f,0.24f,0.24f);batch.setColor(Color.WHITE);}
+        if(boostTimer>0){batch.setShader(bloomShader);if(bloomShader!=null&&bloomShader.isCompiled()){bloomShader.bind();bloomShader.setUniformf("u_time",elapsed);bloomShader.setUniformf("u_glowStrength",1.5f);}batch.setColor(1,0.65f,0.2f,0.86f);Vector2 p=vehicle.chassis.getPosition();batch.draw(boostGlow,p.x-1.4f,p.y-0.8f,2.8f,1.6f);batch.draw(exhaustTexture,p.x-1.5f,p.y-0.2f,0.9f,0.35f);batch.setColor(Color.WHITE);}
+        batch.end();batch.setShader(null);
+        shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}shapes.end();
+    }
+    private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.18f,h=v.spec.bodyHeight*1.15f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
+        for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius;b.draw(tire,wp.x-r,wp.y-r,r*2,r*2);}b.setColor(Color.WHITE);b.draw(driverSuit,v.torso.getPosition().x-0.20f,v.torso.getPosition().y-0.30f,0.40f,0.62f);b.setColor(new Color(0.78f,0.9f,1f,1));b.draw(helmet,v.head.getPosition().x-0.25f,v.head.getPosition().y-0.19f,0.5f,0.38f);
+        b.setColor(new Color(0.16f,0.2f,0.28f,0.95f));for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}b.setColor(Color.WHITE);}
+    private void renderLighting(float dt){if(rayHandler==null)return;Vector2 p=vehicle.chassis.getPosition();float dir=MathUtils.cos(vehicle.chassis.getAngle());headlight.setPosition(p.x,p.y+0.1f);headlight.setDirection(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);underglow.setPosition(p.x,p.y-0.42f);brakeLight.setPosition(p.x-0.65f,p.y-0.05f);brakeLight.setActive(brake);float night=0.35f+0.45f*(0.5f+0.5f*MathUtils.sin(dayCycle));rayHandler.setAmbientLight(0.30f+0.26f*(1-night),0.34f+0.27f*(1-night),0.48f+0.30f*(1-night),1f);rayHandler.setCombinedMatrix(camera);rayHandler.updateAndRender();}
+
+    private void renderHud(){batch.setProjectionMatrix(camera.combined);batch.begin();batch.setShader(null);float x=camera.position.x-camera.viewportWidth*camera.zoom/2;float y=camera.position.y-camera.viewportHeight*camera.zoom/2;float speed=vehicle.chassis.getLinearVelocity().len()*7.2f;
+        font.getData().setScale(0.40f);font.setColor(Color.WHITE);font.draw(batch,vehicle.spec.name,x+0.55f,y+camera.viewportHeight*camera.zoom-0.52f);font.draw(batch,String.format("%03.0f KM/H",speed),x+0.55f,y+camera.viewportHeight*camera.zoom-1.03f);font.draw(batch,"RPM",x+0.55f,y+camera.viewportHeight*camera.zoom-1.50f);font.draw(batch,"TILT "+(int)(vehicle.chassis.getAngle()*MathUtils.radiansToDegrees)+"°",x+3.9f,y+camera.viewportHeight*camera.zoom-0.52f);font.draw(batch,"ABILITY "+(int)(abilityCharge*100)+"%",x+3.9f,y+camera.viewportHeight*camera.zoom-1.03f);font.draw(batch,"DIST "+(int)vehicle.chassis.getPosition().x+" m  •  COINS "+coins,x+3.9f,y+camera.viewportHeight*camera.zoom-1.50f);
+        if(flips>0)font.draw(batch,"FLIPS x"+flips,x+camera.viewportWidth*camera.zoom*0.58f,y+camera.viewportHeight*camera.zoom-0.55f);if(combo>1)font.draw(batch,"COMBO x"+(int)combo,x+camera.viewportWidth*camera.zoom*0.58f,y+camera.viewportHeight*camera.zoom-1.1f);if(mode==Mode.STUNT)font.draw(batch,"STUNT SCORE "+(int)stuntScore,x+camera.viewportWidth*camera.zoom*0.58f,y+camera.viewportHeight*camera.zoom-1.65f);
+        font.setColor(new Color(0.6f,0.85f,1f,0.9f));font.draw(batch,"◀ BRAKE",x+0.8f,y+0.45f);font.draw(batch,"THROTTLE ▶",x+camera.viewportWidth*camera.zoom-3.2f,y+0.45f);font.draw(batch,"ABILITY",x+camera.viewportWidth*camera.zoom*0.48f,y+0.45f);font.setColor(Color.WHITE);batch.end();
+        shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Filled);float gaugeX=x+2.3f,gaugeY=y+camera.viewportHeight*camera.zoom-1.34f;shapes.setColor(0.12f,0.20f,0.30f,0.92f);shapes.rect(gaugeX,gaugeY,1.25f,0.09f);shapes.setColor(0.18f,0.86f,1f,1);shapes.rect(gaugeX,gaugeY,1.25f*MathUtils.clamp(speed/150f,0,1),0.09f);shapes.setColor(0.18f,0.86f,1f,0.9f);shapes.rect(x+4.8f,y+camera.viewportHeight*camera.zoom-1.12f,Math.max(0.02f,abilityCharge*1.1f),0.08f);shapes.end();shapes.begin(ShapeRenderer.ShapeType.Line);float rpmX=x+2.05f,rpmY=y+camera.viewportHeight*camera.zoom-2.02f;shapes.setColor(0.25f,0.84f,1f,0.9f);shapes.arc(rpmX,rpmY,0.50f,200f,140f);float needle=(speed/150f)*MathUtils.PI*0.78f+MathUtils.PI*1.12f;shapes.line(rpmX,rpmY,rpmX+MathUtils.cos(needle)*0.42f,rpmY+MathUtils.sin(needle)*0.42f);shapes.end();
+    }
+    private void renderOverlay(String title,String subtitle){shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(0.01f,0.025f,0.06f,0.78f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();batch.getProjectionMatrix().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());batch.begin();font.getData().setScale(1.25f);font.setColor(Color.WHITE);font.draw(batch,title,Gdx.graphics.getWidth()*0.40f,Gdx.graphics.getHeight()*0.60f);font.getData().setScale(0.58f);font.draw(batch,subtitle,Gdx.graphics.getWidth()*0.15f,Gdx.graphics.getHeight()*0.42f);batch.end();batch.setProjectionMatrix(camera.combined);}
+
+    @Override public void resize(int width,int height){camera.viewportWidth=width/PPM;camera.viewportHeight=height/PPM;camera.update();}
+    @Override public void pause(){if(screen==Screen.PLAYING)screen=Screen.PAUSED;}
+    @Override public void resume(){}
+    @Override public void dispose(){if(world!=null)world.dispose();if(rayHandler!=null)rayHandler.dispose();if(batch!=null)batch.dispose();if(shapes!=null)shapes.dispose();if(font!=null)font.dispose();if(audio!=null)audio.dispose();if(bloomShader!=null)bloomShader.dispose();if(vignetteShader!=null)vignetteShader.dispose();for(Texture t:vehicleTextures)t.dispose();for(Texture t:backgrounds)if(t!=null)t.dispose();if(groundTexture!=null)for(Texture t:groundTexture)t.dispose();if(edgeTexture!=null)for(Texture t:edgeTexture)t.dispose();for(Texture t:new Texture[]{tire,spring,helmet,driverSuit,glow,coinGlow,boostGlow,smoke,spark,crateTexture,glassTexture,boulderTexture,coinTexture,exhaustTexture})if(t!=null)t.dispose();}
+}
