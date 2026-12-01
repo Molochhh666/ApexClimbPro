@@ -1,6 +1,6 @@
 # Apex Climb Pro
 
-A landscape Android physics-driving game built with LibGDX 1.12.1, Box2D and Box2DLights. The project targets Android phones and packages ARM64 and ARMv7 native libraries.
+A landscape Android physics-driving game built with LibGDX 1.12.1, Box2D and Box2DLights. The project targets Android phones and packages ARM64, ARMv7 and x86_64 native libraries.
 
 ## Current game systems
 
