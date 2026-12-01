@@ -372,7 +372,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
         lastRunDistance=getRunDistance();lastRunStunt=stuntScore;
         int distanceBonus=Math.max(0,(int)(lastRunDistance*0.32f));
         int stuntBonus=Math.max(0,(int)(lastRunStunt/160f));
-        int finishBonus="STAGE COMPLETE".equals(reason)?250:0;
+        boolean completed="STAGE COMPLETE".equals(reason)||"RACE WON".equals(reason)||"GHOST BEATEN".equals(reason)||
+            "GHOST RECORD SET".equals(reason)||"ESCAPED THE CHASER".equals(reason)||"STUNT MASTER".equals(reason);
+        int finishBonus=completed?250:0;
         lastRunCoins=runCoins+distanceBonus+stuntBonus+finishBonus;
         coins+=distanceBonus+stuntBonus+finishBonus;
         bestDistance=Math.max(bestDistance,lastRunDistance);
@@ -443,12 +445,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
             float desiredSpeed=Math.max(0f,vehicle.chassis.getLinearVelocity().x+1.2f);
             Vector2 chaseForce=new Vector2(MathUtils.clamp((desiredSpeed-hazardBody.getLinearVelocity().x)*6f,0f,42f),0.8f);
             hazardBody.applyForceToCenter(chaseForce,true);
-            if(gap<2.45f)crash("CAUGHT BY THE CHASER");
+            if(gap<2.45f){crash("CAUGHT BY THE CHASER");return;}
         }
         if(mode==Mode.STUNT)stuntScore+=Math.max(0,speed-4f)*dt*2.2f;
         if(mode==Mode.GHOST){timeSinceGhost+=realDt;if(timeSinceGhost>0.08f){ghostFrames.add(new Vector3(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,vehicle.chassis.getAngle()));timeSinceGhost=0;}}
         replayFrames.addLast(new Vector2(vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y));while(replayFrames.size()>300)replayFrames.removeFirst();
-        for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
+        for(Body wheel:vehicle.wheels)for(Fixture fixture:wheel.getFixtureList())
+            fixture.setFriction(track.friction*vehicle.spec.grip*tuneGrip*(1f+0.045f*(upgradeTires-1))*(superGrip?1.35f:1f));if(magnet){for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().dst(vehicle.chassis.getPosition())<7f){Vector2 cp=coin.getPosition();Vector2 target=vehicle.chassis.getPosition();coin.setTransform(cp.lerp(target,Math.min(1f,dt*2.8f)),0f);}}world.step(dt,8,3);for(Body b:pendingDeactivate)if(b.isActive())b.setActive(false);pendingDeactivate.clear();
         float x=vehicle.chassis.getPosition().x;
         if(x-lastX>100f){coins+=10;runCoins+=10;saveProgress();lastX=x;}
         speed=vehicle.chassis.getLinearVelocity().len();bulletTime=(speed>9f&&airTime>1.2f)||flips>lastFlipCount?0.35f:1f;lastFlipCount=flips;
@@ -457,6 +460,16 @@ public final class ApexClimbGame extends ApplicationAdapter {
             if(mode==Mode.ENDLESS){
                 trackSegments++;trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);
                 saveProgress();lastX=1.8f;buildWorld();
+            }else if(mode==Mode.RIVAL){
+                crash(vehicle.chassis.getPosition().x>rival.chassis.getPosition().x+1.5f?"RACE WON":"RACE LOST");
+            }else if(mode==Mode.GHOST){
+                float ghostTime=previousGhost.size()/12f;
+                if(previousGhost.isEmpty())crash("GHOST RECORD SET");
+                else crash(runTime<ghostTime?"GHOST BEATEN":"GHOST LOST");
+            }else if(mode==Mode.HAZARD){
+                crash("ESCAPED THE CHASER");
+            }else if(mode==Mode.STUNT){
+                crash(stuntScore>=1200f?"STUNT MASTER":"STAGE COMPLETE");
             }else crash("STAGE COMPLETE");
         }
         audio.update(speed,vehicle.spec.topSpeed);if(shake>0)shake=Math.max(0,shake-realDt);
