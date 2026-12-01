@@ -18,6 +18,9 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.physics.box2d.*;
+import com.badlogic.gdx.physics.box2d.joints.RevoluteJointDef;
+import com.badlogic.gdx.physics.box2d.joints.WheelJoint;
+import com.badlogic.gdx.physics.box2d.joints.WheelJointDef;
 import box2dLight.ConeLight;
 import box2dLight.PointLight;
 import box2dLight.RayHandler;
@@ -157,7 +160,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         float motor=(accelerate?1f:0f)-(brake?0.55f:0f);float torque=vehicle.spec.engineTorque*upgradeEngine*3.2f*(1f+boostTimer*0.8f);
         for(Joint j:vehicle.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:motor<0?vehicle.spec.topSpeed*0.45f:0);w.setMaxMotorTorque(torque);}
         if(rival!=null){float rMotor=1f;for(Joint j:rival.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(-rival.spec.topSpeed*0.82f);w.setMaxMotorTorque(rival.spec.engineTorque*2.6f);}}
-        boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,camera.position);
+        boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,new Vector2(camera.position.x,camera.position.y));
         float speed=vehicle.chassis.getLinearVelocity().len();if(speed>8f){airTime+=dt;}else if(airTime>0.8f){int gained=(int)(airTime/0.75f);stuntScore+=gained*125*combo;combo=Math.min(5f,combo+0.5f);comboTimer=2.8f;audio.play("stunt_fanfare");airTime=0;}else airTime=0;
         float angle=vehicle.chassis.getAngle();float delta=MathUtils.atan2(MathUtils.sin(angle-previousAngle),MathUtils.cos(angle-previousAngle));angleAccum+=delta;previousAngle=angle;if(Math.abs(angleAccum)>MathUtils.PI*2f){flips++;angleAccum=0;combo=Math.min(6f,combo+0.8f);stuntScore+=400*combo;audio.play("stunt_fanfare");}
         comboTimer=Math.max(0,comboTimer-realDt);if(comboTimer==0)combo=1;
@@ -193,7 +196,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>camera.position.x-20&&coin.getPosition().x<camera.position.x+25){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
         if(mode==Mode.GHOST&&!previousGhost.isEmpty()){batch.setColor(0.22f,0.92f,1f,0.38f);Vector3 g=previousGhost.get(Math.min(previousGhost.size()-1,(int)(runTime*12)%previousGhost.size()));batch.draw(glow,g.x-0.75f,g.y-0.4f,0.75f,0.4f,1.5f,0.8f,1f,1f,g.z*MathUtils.radiansToDegrees,0,0,glow.getWidth(),glow.getHeight(),false,false);}batch.setColor(Color.WHITE);
-        weather.render(batch,camera.position);if(replayMode){batch.setColor(0.2f,0.8f,1f,0.30f);for(Vector2 rp:replayFrames)batch.draw(glow,rp.x-0.12f,rp.y-0.12f,0.24f,0.24f);batch.setColor(Color.WHITE);}
+        weather.render(batch,new Vector2(camera.position.x,camera.position.y));if(replayMode){batch.setColor(0.2f,0.8f,1f,0.30f);for(Vector2 rp:replayFrames)batch.draw(glow,rp.x-0.12f,rp.y-0.12f,0.24f,0.24f);batch.setColor(Color.WHITE);}
         if(boostTimer>0){batch.setShader(bloomShader);if(bloomShader!=null&&bloomShader.isCompiled()){bloomShader.bind();bloomShader.setUniformf("u_time",elapsed);bloomShader.setUniformf("u_glowStrength",1.5f);}batch.setColor(1,0.65f,0.2f,0.86f);Vector2 p=vehicle.chassis.getPosition();batch.draw(boostGlow,p.x-1.4f,p.y-0.8f,2.8f,1.6f);batch.draw(exhaustTexture,p.x-1.5f,p.y-0.2f,0.9f,0.35f);batch.setColor(Color.WHITE);}
         batch.end();batch.setShader(null);
         shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);shapes.line(a.x,a.y,b.x,b.y);}shapes.end();
