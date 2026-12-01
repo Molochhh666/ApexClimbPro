@@ -644,25 +644,29 @@ public final class ApexClimbGame extends ApplicationAdapter {
         int groundedWheels=0;
         float wheelSlip=0f;
         for(Body wheel:vehicle.wheels){
-            if(wheelGroundContacts.getOrDefault(wheel,0)>0)groundedWheels++;
-            float wheelSurfaceSpeed=Math.abs(wheel.getAngularVelocity())*vehicle.spec.wheelRadius;
-            wheelSlip+=Math.abs(wheelSurfaceSpeed-Math.abs(forwardSpeed));
+            // Only tyres touching the track can provide useful traction feedback.
+            if(wheelGroundContacts.getOrDefault(wheel,0)>0){
+                groundedWheels++;
+                float wheelSurfaceSpeed=Math.abs(wheel.getAngularVelocity())*vehicle.spec.wheelRadius;
+                wheelSlip+=Math.abs(wheelSurfaceSpeed-Math.abs(forwardSpeed));
+            }
         }
         float groundedRatio=groundedWheels/(float)Math.max(1,vehicle.wheels.size());
-        float averageSlip=wheelSlip/Math.max(1,vehicle.wheels.size());
+        float averageSlip=wheelSlip/Math.max(1,groundedWheels);
         // Wheel motors lose authority when the tyres spin faster than the chassis can move.
         float tractionControl=MathUtils.clamp(1f-averageSlip/Math.max(3f,vehicle.spec.topSpeed*0.42f),0.28f,1f);
         float torque=vehicle.spec.engineTorque*upgradeEngine*3.0f*(1f+boostTimer*0.8f);
         // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
         for(Joint j:vehicle.joints)if(j instanceof WheelJoint){
             WheelJoint w=(WheelJoint)j;
-            w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:0f);
+            w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed/Math.max(0.1f,vehicle.spec.wheelRadius):0f);
             w.setMaxMotorTorque(torque*(0.35f+0.65f*groundedRatio)*tractionControl);
         }
         // Grounded-wheel traction prevents airborne wheelspin from propelling the chassis.
         if(accelerate && forwardSpeed<vehicle.spec.topSpeed*1.30f && groundedWheels>0){
             float speedFactor=MathUtils.clamp(1f-forwardSpeed/(vehicle.spec.topSpeed*1.30f),0.12f,1f);
-            float traction=vehicle.spec.engineTorque*1.55f*upgradeEngine*groundedRatio*tractionControl*speedFactor;
+            float surfaceGrip=MathUtils.clamp(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(superGrip?1.35f:1f),0.20f,1.50f);
+            float traction=vehicle.spec.engineTorque*1.55f*upgradeEngine*groundedRatio*tractionControl*speedFactor*surfaceGrip;
             vehicle.chassis.applyForceToCenter(forward.cpy().scl(traction),true);
         }
         // Brake force opposes the actual velocity, including downhill and reverse motion.
@@ -680,7 +684,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             float pace=MathUtils.clamp(0.96f+gap*0.028f,0.76f,1.28f);
             for(Joint j:rival.joints)if(j instanceof WheelJoint){
                 WheelJoint w=(WheelJoint)j;
-                w.setMotorSpeed(-rival.spec.topSpeed*pace);
+                w.setMotorSpeed(-rival.spec.topSpeed/Math.max(0.1f,rival.spec.wheelRadius)*pace);
                 w.setMaxMotorTorque(rival.spec.engineTorque*(gap>8f?3.8f:2.7f));
             }
             if(rival.chassis.getLinearVelocity().x<rival.spec.topSpeed*0.7f){

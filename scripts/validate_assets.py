@@ -59,6 +59,10 @@ def validate_project() -> tuple[int, int, int]:
                 fail(f"Vehicle {vehicle.get('id')} is missing {field}")
         if vehicle["fuel"] != "standard":
             fail(f"Vehicle {vehicle['id']} fuel setting must match the in-game fuel system")
+        if any(float(vehicle[field]) <= 0 for field in ("bodyWidth", "bodyHeight", "wheelRadius", "engineTorque", "topSpeed", "grip", "massScale")):
+            fail(f"Vehicle {vehicle['id']} has a non-positive physics dimension or performance value")
+        if not 2 <= int(vehicle["wheelCount"]) <= 6:
+            fail(f"Vehicle {vehicle['id']} wheelCount must be between 2 and 6")
         if vehicle["unlocked"]:
             unlocked += 1
         elif vehicle["unlockPrice"] <= 0:

@@ -39,6 +39,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Android emulator gameplay smoke test
+        timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
@@ -52,7 +53,7 @@ jobs:
           heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/android_smoke_test.sh
+          script: timeout 180s bash scripts/android_smoke_test.sh
       - name: Upload emulator smoke evidence
         uses: actions/upload-artifact@v4
         with:
