@@ -1049,12 +1049,16 @@ public final class ApexClimbGame extends ApplicationAdapter {
         shapes.setProjectionMatrix(ui);shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(0.008f,0.02f,0.04f,0.80f);shapes.rect(0,h-88f*s,w,88f*s);
         shapes.setColor(0.008f,0.02f,0.04f,0.72f);shapes.rect(0,0,w,100f*s);
-        shapes.setColor(0.08f,0.62f,0.92f,0.95f);shapes.rect(0,h-3f*s,w,3f*s);
+        float stageProgress=MathUtils.clamp((vehicle.chassis.getPosition().x-1.8f)/398.2f,0f,1f);
+        shapes.setColor(0.015f,0.045f,0.075f,0.98f);shapes.rect(0,h-4f*s,w,4f*s);
+        shapes.setColor(new Color(0.08f,0.62f,0.92f,0.98f));shapes.rect(0,h-4f*s,w*stageProgress,4f*s);
         shapes.setColor(0.04f,0.16f,0.24f,0.92f);
         shapes.rect(w*0.025f,20f*s,w*0.22f,64f*s);shapes.rect(w*0.39f,20f*s,w*0.22f,64f*s);shapes.rect(w*0.755f,20f*s,w*0.22f,64f*s);
         shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,82f*s,fuelWidth,6f*s);
         shapes.setColor(fuel>35f?new Color(0.22f,0.88f,0.46f,1f):new Color(1f,0.28f,0.18f,1f));
         shapes.rect(w*0.39f,82f*s,fuelWidth*(fuel/100f),6f*s);
+        shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,60f*s,fuelWidth,5f*s);
+        shapes.setColor(new Color(0.08f,0.62f,0.98f,1f));shapes.rect(w*0.39f,60f*s,fuelWidth*MathUtils.clamp(abilityCharge,0f,1f),5f*s);
         if(mode==Mode.STUNT){
             shapes.setColor(0.12f,0.18f,0.24f,0.95f);shapes.rect(w*0.39f,70f*s,fuelWidth,5f*s);
             shapes.setColor(new Color(1f,0.66f,0.18f,1f));shapes.rect(w*0.39f,70f*s,fuelWidth*MathUtils.clamp(stuntScore/1200f,0f,1f),5f*s);
