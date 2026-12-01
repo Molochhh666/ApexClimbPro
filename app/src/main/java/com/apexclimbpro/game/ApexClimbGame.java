@@ -61,7 +61,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
 
     private static final String VERT="attribute vec4 a_position; attribute vec4 a_color; attribute vec2 a_texCoord0; uniform mat4 u_projTrans; varying vec4 v_color; varying vec2 v_texCoords; void main(){v_color=a_color;v_texCoords=a_texCoord0;gl_Position=u_projTrans*a_position;}";
 
-    private static final class Vehicle { Body chassis, torso, head; final List<Body>wheels=new ArrayList<>(); final List<Joint> joints=new ArrayList<>(); VehicleSpec spec; Texture skin; float angleAtStart; }
+    private static final class Vehicle { Body chassis, torso, head; final List<Body>wheels=new ArrayList<>(); final List<Joint> joints=new ArrayList<>(); VehicleSpec spec; Texture skin; Color paintColor=Color.WHITE.cpy(); float angleAtStart; }
 
     @Override public void create(){
         Box2D.init(); Gdx.graphics.setVSync(true); batch=new SpriteBatch(); shapes=new ShapeRenderer(); camera=new OrthographicCamera(); camera.setToOrtho(false, Gdx.graphics.getWidth()/PPM, Gdx.graphics.getHeight()/PPM);
@@ -320,7 +320,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private float getTerrainHeight(float x){if(terrainPoints.isEmpty())return 1f;int idx=MathUtils.clamp((int)((x+24f)/1.7f),0,terrainPoints.size()-2);Vector2 a=terrainPoints.get(idx),b=terrainPoints.get(idx+1);return MathUtils.lerp(a.y,b.y,MathUtils.clamp((x-a.x)/(b.x-a.x),0,1));}
 
     private Vehicle createVehicle(VehicleSpec spec,float x,float y){
-        Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));
+        Vehicle v=new Vehicle();v.spec=spec;v.skin=vehicleTextures.get(Math.min(5,Math.max(0,(spec.id-1)/5)));try{v.paintColor=Color.valueOf(spec.paint.replace("#",""));}catch(Exception ignored){v.paintColor.set(Color.WHITE);}
         // Negative Box2D groups suppress self-collision within one vehicle while
         // distinct group IDs keep separate vehicles collidable (for rival races).
         short collisionGroup=(short)nextVehicleCollisionGroup;
@@ -962,10 +962,10 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.begin();drawParallaxBackground(true);batch.end();
         renderScenery(biomeIndex);
         batch.begin();
-        Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];int start=Math.max(0,(int)((camera.position.x-22+24)/1.7f));int end=Math.min(terrainPoints.size()-1,(int)((camera.position.x+28+24)/1.7f));
+        Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];float halfView=camera.viewportWidth*camera.zoom*0.5f;float viewLeft=camera.position.x-halfView-2.5f;float viewRight=camera.position.x+halfView+3.5f;int start=Math.max(0,MathUtils.floor((viewLeft+24f)/1.7f));int end=Math.min(terrainPoints.size()-1,MathUtils.ceil((viewRight+24f)/1.7f));
         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
-        for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||"collectedBoost".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<camera.position.x-20||p.getPosition().x>camera.position.x+25)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){renderTrackHazard(batch,p,((String)kind).substring(7));}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
-        for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>camera.position.x-20&&coin.getPosition().x<camera.position.x+25){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
+        for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||"collectedBoost".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<viewLeft||p.getPosition().x>viewRight)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){renderTrackHazard(batch,p,((String)kind).substring(7));}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
+        for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>viewLeft&&coin.getPosition().x<viewRight){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
         if(mode==Mode.GHOST&&!previousGhost.isEmpty()){
             int ghostIndex=Math.min(previousGhost.size()-1,(int)(runTime*12.5f));
@@ -1086,9 +1086,26 @@ public final class ApexClimbGame extends ApplicationAdapter {
         target.setColor(Color.WHITE);
     }
 
-    private void renderVehicle(SpriteBatch b,Vehicle v){if(v==null)return;Vector2 p=v.chassis.getPosition();float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;float w=v.spec.bodyWidth*1.30f,h=v.spec.bodyHeight*1.24f; Color paint;try{paint=Color.valueOf(v.spec.paint.replace("#",""));}catch(Exception ignored){paint=Color.WHITE;}paint.a=1f;b.setColor(paint);b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
-        for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius*1.12f;b.draw(tire,wp.x-r,wp.y-r,r*2,r*2);}b.setColor(Color.WHITE);b.draw(driverSuit,v.torso.getPosition().x-0.20f,v.torso.getPosition().y-0.30f,0.40f,0.62f);b.setColor(new Color(0.78f,0.9f,1f,1));b.draw(helmet,v.head.getPosition().x-0.25f,v.head.getPosition().y-0.19f,0.5f,0.38f);
-        b.setColor(new Color(0.16f,0.2f,0.28f,0.95f));for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}b.setColor(Color.WHITE);}
+    private void renderVehicle(SpriteBatch b,Vehicle v){
+        if(v==null)return;
+        Vector2 p=v.chassis.getPosition();
+        float angle=v.chassis.getAngle()*MathUtils.radiansToDegrees;
+        float w=v.spec.bodyWidth*1.30f,h=v.spec.bodyHeight*1.24f;
+        b.setColor(v.paintColor);
+        b.draw(v.skin,p.x-w/2,p.y-h/2,w/2,h/2,w,h,1,1,angle,0,0,v.skin.getWidth(),v.skin.getHeight(),false,false);
+        for(Body wheel:v.wheels){
+            Vector2 wp=wheel.getPosition();float r=v.spec.wheelRadius*1.12f;
+            b.draw(tire,wp.x-r,wp.y-r,r,r,r*2f,r*2f,1f,1f,wheel.getAngle()*MathUtils.radiansToDegrees);
+        }
+        b.setColor(Color.WHITE);
+        Vector2 torso=v.torso.getPosition();
+        b.draw(driverSuit,torso.x-0.20f,torso.y-0.31f,0.20f,0.31f,0.40f,0.62f,1f,1f,v.torso.getAngle()*MathUtils.radiansToDegrees);
+        Vector2 head=v.head.getPosition();
+        b.draw(helmet,head.x-0.25f,head.y-0.19f,0.25f,0.19f,0.50f,0.38f,1f,1f,v.head.getAngle()*MathUtils.radiansToDegrees);
+        b.setColor(0.16f,0.20f,0.28f,0.95f);
+        for(Body wheel:v.wheels){Vector2 wp=wheel.getPosition();b.draw(spring,wp.x-0.07f,wp.y+0.25f,0.14f,0.42f);}
+        b.setColor(Color.WHITE);
+    }
     private void renderGhost(SpriteBatch b,Vector3 pose,VehicleSpec spec,Texture skin){
         float w=spec.bodyWidth*1.18f,h=spec.bodyHeight*1.15f;
         b.setColor(0.18f,0.88f,1f,0.38f);
