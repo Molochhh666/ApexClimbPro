@@ -372,7 +372,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             case HAZARD:
                 return hazardBody==null?"CHASE":("GAP "+Math.round(vehicle.chassis.getPosition().x-hazardBody.getPosition().x)+" m");
             case GHOST:
-                float record=prefs.getFloat("ghost_time_"+track.id,Float.MAX_VALUE);
+                float record=prefs.getFloat(ghostTimeKey(),Float.MAX_VALUE);
                 return record==Float.MAX_VALUE?"FIRST RECORD":"PB "+String.format("%.1f",record)+" s";
             default:return "BEST "+(int)bestDistance+" m";
         }
@@ -449,14 +449,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         previousGhost.clear();
         ghostSpec=selectedSpec;
         if(mode==Mode.GHOST){
-            String savedGhost=prefs.getString("ghost_frames_"+track.id,"");
-            if(!savedGhost.isEmpty()){
-                loadGhostFrames(savedGhost);
-                if(!previousGhost.isEmpty()){
-                    int savedVehicle=MathUtils.clamp(prefs.getInteger("ghost_vehicle_"+track.id,selectedSpec.id),1,catalog.vehicles.size());
-                    ghostSpec=catalog.vehicles.get(savedVehicle-1);
-                }
-            }else if(!ghostFrames.isEmpty())previousGhost.addAll(ghostFrames);
+            String savedGhost=prefs.getString(ghostFramesKey(),"");
+            if(!savedGhost.isEmpty())loadGhostFrames(savedGhost);
         }
         ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
         releaseTouchControls();buildWorld();
@@ -475,14 +469,16 @@ public final class ApexClimbGame extends ApplicationAdapter {
             Gdx.app.error("Apex","Saved ghost data was invalid and has been ignored",error);
         }
     }
+    private String ghostFramesKey(){return "ghost_frames_"+track.id+"_"+selectedSpec.id;}
+    private String ghostTimeKey(){return "ghost_time_"+track.id+"_"+selectedSpec.id;}
     private void saveGhostRecord(){
-        StringBuilder encoded=new StringBuilder();
+        if(ghostFrames.isEmpty())return;
+        StringBuilder encoded=new StringBuilder(ghostFrames.size()*28);
         for(Vector3 pose:ghostFrames){
             encoded.append(pose.x).append(',').append(pose.y).append(',').append(pose.z).append(';');
         }
-        prefs.putString("ghost_frames_"+track.id,encoded.toString());
-        prefs.putFloat("ghost_time_"+track.id,runTime);
-        prefs.putInteger("ghost_vehicle_"+track.id,selectedSpec.id);
+        prefs.putString(ghostFramesKey(),encoded.toString());
+        prefs.putFloat(ghostTimeKey(),runTime);
         prefs.flush();
     }
     private float getRunDistance(){
@@ -643,7 +639,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
             }else if(mode==Mode.RIVAL){
                 crash(vehicle.chassis.getPosition().x>rival.chassis.getPosition().x+1.5f?"RACE WON":"RACE LOST");
             }else if(mode==Mode.GHOST){
-                float ghostTime=prefs.getFloat("ghost_time_"+track.id,previousGhost.size()/12.5f);
+                float ghostTime=prefs.getFloat(ghostTimeKey(),previousGhost.size()/12.5f);
                 if(previousGhost.isEmpty())crash("GHOST RECORD SET");
                 else crash(runTime<ghostTime?"GHOST BEATEN":"GHOST LOST");
             }else if(mode==Mode.HAZARD){
