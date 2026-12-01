@@ -58,7 +58,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         loadTextures(); initShaders(); audio=new AudioEngine(); audio.create(selectedSpec.vehicleClass,track.biome);
         weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
         Gdx.input.setInputProcessor(new InputAdapter(){
-            @Override public boolean touchDown(int x,int y,int pointer,int button){handleTouch(x,y);return true;}
+            @Override public boolean touchDown(int x,int y,int pointer,int button){handleTouch(x,y);updateTouchControls();return true;}
+            @Override public boolean touchDragged(int x,int y,int pointer){updateTouchControls();return true;}
             @Override public boolean touchUp(int x,int y,int pointer,int button){accelerate=false;brake=false;abilityPressed=false;return true;}
             @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)screen=Screen.PAUSED;else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
             @Override public boolean keyUp(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;return true;}
@@ -142,11 +143,23 @@ public final class ApexClimbGame extends ApplicationAdapter {
         else if(screen==Screen.PLAYING){if(ny<0.30f){if(nx<0.32f)brake=true;else if(nx>0.65f)accelerate=true;else abilityPressed=true;}else if(nx>0.84f&&ny>0.78f)screen=Screen.PAUSED;else if(nx<0.15f&&ny>0.78f)replayMode=!replayMode;}
     }
 
+    private void updateTouchControls(){
+        if(screen!=Screen.PLAYING || !Gdx.input.isTouched()){
+            accelerate=false;brake=false;abilityPressed=false;return;
+        }
+        float nx=Gdx.input.getX()/(float)Gdx.graphics.getWidth();
+        float ny=(Gdx.graphics.getHeight()-Gdx.input.getY())/(float)Gdx.graphics.getHeight();
+        boolean lower=ny<0.22f;
+        brake=lower && nx>=0.02f && nx<0.30f;
+        abilityPressed=lower && nx>=0.36f && nx<0.66f;
+        accelerate=lower && nx>=0.70f && nx<=0.99f;
+    }
+
     private void startRun(){screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;previousGhost.clear();previousGhost.addAll(ghostFrames);ghostFrames.clear();replayFrames.clear();lastX=0f;timeSinceGhost=0f;buildWorld();}
     private void crash(){if(screen!=Screen.PLAYING)return;screen=Screen.CRASHED;crashTimer=0;coins+=Math.max(0,(int)(vehicle.chassis.getPosition().x*0.25f));prefs.putInteger("coins",coins).flush();audio.play("crate_smash");shake=0.65f;}
 
     @Override public void render(){float raw=Gdx.graphics.getDeltaTime();float dt=Math.min(raw,0.033f);elapsed+=dt;float simDt=dt*bulletTime;
-        if(screen==Screen.PLAYING){updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
+        if(screen==Screen.PLAYING){updateTouchControls();updateGame(simDt,dt);}else if(screen==Screen.CRASHED){crashTimer+=dt;}
         Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
         updateCamera(dt);camera.update();batch.setProjectionMatrix(camera.combined);
@@ -158,7 +171,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void updateGame(float dt,float realDt){
         runTime+=realDt;dayCycle+=realDt*0.025f;abilityCooldown=Math.max(0,abilityCooldown-dt);if(abilityPressed&&abilityCharge>=1f&&abilityCooldown<=0){activateAbility();abilityPressed=false;}if(abilityCooldown<=0)abilityCharge=Math.min(1f,abilityCharge+dt*0.09f);
         float motor=(accelerate?1f:0f)-(brake?0.55f:0f);float torque=vehicle.spec.engineTorque*upgradeEngine*3.2f*(1f+boostTimer*0.8f);
-        for(Joint j:vehicle.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(motor>0?-vehicle.spec.topSpeed:motor<0?vehicle.spec.topSpeed*0.45f:0);w.setMaxMotorTorque(torque);}
+        for(Joint j:vehicle.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(motor>0?vehicle.spec.topSpeed:motor<0?-vehicle.spec.topSpeed*0.45f:0);w.setMaxMotorTorque(torque);}
+        if(accelerate){
+            Vector2 forward=new Vector2(MathUtils.cos(vehicle.chassis.getAngle()),MathUtils.sin(vehicle.chassis.getAngle()));
+            vehicle.chassis.applyForceToCenter(forward.scl(vehicle.spec.engineTorque*0.70f*upgradeEngine),true);
+        }
         if(rival!=null){float rMotor=1f;for(Joint j:rival.joints)if(j instanceof WheelJoint){WheelJoint w=(WheelJoint)j;w.setMotorSpeed(-rival.spec.topSpeed*0.82f);w.setMaxMotorTorque(rival.spec.engineTorque*2.6f);}}
         boostTimer=Math.max(0,boostTimer-dt);weather.update(realDt,new Vector2(camera.position.x,camera.position.y));
         float speed=vehicle.chassis.getLinearVelocity().len();if(speed>8f){airTime+=dt;}else if(airTime>0.8f){int gained=(int)(airTime/0.75f);stuntScore+=gained*125*combo;combo=Math.min(5f,combo+0.5f);comboTimer=2.8f;audio.play("stunt_fanfare");airTime=0;}else airTime=0;
