@@ -611,6 +611,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.getData().setScale(1.12f*s); font.setColor(new Color(0.42f,0.82f,1f,1f)); font.draw(batch,"GARAGE",w*0.085f,h*0.335f); font.draw(batch,"CHANGE TRACK",w*0.55f,h*0.335f);
         font.getData().setScale(0.96f*s); font.setColor(Color.WHITE); font.draw(batch,"Select and tune your ride",w*0.085f,h*0.275f); font.draw(batch,"Current: "+track.name,w*0.55f,h*0.275f);
         font.getData().setScale(0.88f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
+        renderVehiclePreview(batch,w*0.80f,h*0.77f,w*0.27f,h*0.15f);
         batch.end(); if(screen==Screen.GARAGE)renderGarage();
     }
 
@@ -642,7 +643,32 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.draw(batch,"LV "+upgradeCage+"  |  UPGRADE "+(280*upgradeCage),w*0.36f,h*0.163f);
         font.getData().setScale(0.96f*s); font.setColor(new Color(0.45f,0.84f,1f,1f)); font.draw(batch,"COINS  "+coins,w*0.74f,h*0.79f);
         font.getData().setScale(0.8f*s); font.setColor(Color.WHITE); font.draw(batch," PREVIOUS",w*0.075f,h*0.095f); font.draw(batch,"NEXT ",w*0.79f,h*0.095f); font.draw(batch,"TAP BOTTOM-CENTER TO RETURN",w*0.38f,h*0.095f);
+        renderVehiclePreview(batch,w*0.76f,h*0.585f,w*0.30f,h*0.12f);
+        font.getData().setScale(0.72f*s);font.setColor(new Color(0.68f,0.82f,0.92f,1f));
+        font.draw(batch,"POWER "+(int)selectedSpec.engineTorque+"   SPEED "+String.format("%.1f",selectedSpec.topSpeed)+"   GRIP "+String.format("%.2f",selectedSpec.grip),w*0.57f,h*0.535f);
         batch.end();
+    }
+
+    private void renderVehiclePreview(SpriteBatch target,float centerX,float centerY,float maxWidth,float maxHeight){
+        if(selectedSpec==null||vehicleTextures.isEmpty())return;
+        Texture body=vehicleTextures.get(Math.min(5,Math.max(0,(selectedSpec.id-1)/5)));
+        float bodyWidth=maxWidth*(0.55f+0.22f*(selectedSpec.bodyWidth/2.1f));
+        float bodyHeight=Math.max(8f,maxHeight*0.42f*(selectedSpec.bodyHeight/0.90f));
+        float wheelSize=Math.min(maxHeight*0.35f,maxWidth*0.15f);
+        float left=centerX-bodyWidth*0.5f;
+        float bottom=centerY-bodyHeight*0.35f;
+        float wheelY=bottom-wheelSize*0.58f;
+        Color paint;
+        try{paint=Color.valueOf(selectedSpec.paint.replace("#",""));}
+        catch(Exception ignored){paint=Color.WHITE;}
+        target.setColor(new Color(0.04f,0.07f,0.11f,0.38f));
+        target.draw(glow,left-5f,wheelY-3f,bodyWidth+10f,wheelSize+bodyHeight+9f);
+        target.setColor(new Color(0.10f,0.12f,0.16f,1f));
+        target.draw(tire,left+bodyWidth*0.12f-wheelSize*0.5f,wheelY,wheelSize,wheelSize);
+        target.draw(tire,left+bodyWidth*0.78f-wheelSize*0.5f,wheelY,wheelSize,wheelSize);
+        target.setColor(paint);
+        target.draw(body,left,bottom,bodyWidth,bodyHeight);
+        target.setColor(Color.WHITE);
     }
 
     private void renderWorld(){
