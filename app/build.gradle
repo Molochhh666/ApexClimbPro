@@ -43,16 +43,41 @@ android {
     }
 }
 
-// Extract LibGDX and Box2D JNI libraries from Maven classifier JARs for both Android ABIs.
-tasks.register('copyAndroidNatives', Copy) {
-    from { configurations.natives.collect { zipTree(it) } }
-    include 'lib/armeabi-v7a/*.so', 'lib/arm64-v8a/*.so'
-    eachFile { details ->
-        def parts = details.path.split('/')
-        details.path = parts.drop(1).join('/')
+// Extract native JNI libraries from the LibGDX and Box2D classifier JARs.
+// The classifier JARs store *.so files at their root, not under lib/<abi>/.
+tasks.register('copyAndroidNatives') {
+    doLast {
+        def nativeJars = configurations.natives.resolve()
+        if (nativeJars.isEmpty()) {
+            throw new GradleException("No Android native classifier JARs were resolved.")
+        }
+
+        nativeJars.each { jar ->
+            def outputDir = null
+            if (jar.name.endsWith("natives-arm64-v8a.jar")) {
+                outputDir = file("src/main/jniLibs/arm64-v8a")
+            } else if (jar.name.endsWith("natives-armeabi-v7a.jar")) {
+                outputDir = file("src/main/jniLibs/armeabi-v7a")
+            }
+
+            if (outputDir != null) {
+                copy {
+                    from zipTree(jar)
+                    into outputDir
+                    include "*.so"
+                }
+            }
+        }
+
+        def nativeFiles = fileTree("src/main/jniLibs") {
+            include "**/*.so"
+        }
+        if (nativeFiles.isEmpty()) {
+            throw new GradleException("Android native libraries were not extracted into jniLibs.")
+        }
     }
-    includeEmptyDirs = false
-    into layout.projectDirectory.dir('src/main/jniLibs')
 }
 
-tasks.named('preBuild').configure { dependsOn tasks.named('copyAndroidNatives') }
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('copyAndroidNatives')
+}
