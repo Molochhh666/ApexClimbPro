@@ -38,6 +38,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private ShaderProgram bloomShader, vignetteShader; private RayHandler rayHandler; private World world; private Body terrainBody;
     private Texture[] backgrounds=new Texture[6]; private int loadedBackgroundBiome=-1; private Texture[] groundTexture, edgeTexture; private Texture tire, spring, helmet, driverSuit, glow, coinGlow, boostGlow, smoke, spark, crateTexture, glassTexture, boulderTexture, coinTexture, exhaustTexture;
     private final List<Texture> vehicleTextures=new ArrayList<>(); private final List<Body> props=new ArrayList<>(); private final List<Body> coinBodies=new ArrayList<>(); private final List<Body> fuelBodies=new ArrayList<>(); private final List<Vector2> terrainPoints=new ArrayList<>();
+    private final List<List<Vector2>> terrainSegments=new ArrayList<>(); private final List<Vector2> terrainGaps=new ArrayList<>();
     private final List<Vector3> ghostFrames=new ArrayList<>(); private final List<Vector3> previousGhost=new ArrayList<>(); private final List<Body> pendingDeactivate=new ArrayList<>(); private final Deque<Vector2> replayFrames=new ArrayDeque<>();
     private final Map<Body,Integer> wheelGroundContacts=new IdentityHashMap<>();
     private ContentCatalog catalog; private VehicleSpec selectedSpec, ghostSpec; private ContentCatalog.TrackSpec track; private Vehicle vehicle, rival;
@@ -229,16 +230,28 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         BodyDef bd=new BodyDef();bd.type=BodyDef.BodyType.StaticBody;
         terrainBody=world.createBody(bd);
+        terrainSegments.clear();terrainGaps.clear();
         List<Vector2> segment=new ArrayList<>();
         for(Vector2 point:terrainPoints){
-            if(isTerrainGapAt(point.x)){
-                addTerrainSegment(segment);
+            if(isTerrainGapVertex(point.x)){
+                if(segment.size()>=2){
+                    List<Vector2> path=new ArrayList<>(segment);
+                    terrainSegments.add(path);addTerrainSegment(path);
+                }
                 segment.clear();
             }else{
                 segment.add(point);
             }
         }
-        addTerrainSegment(segment);
+        if(segment.size()>=2){
+            List<Vector2> path=new ArrayList<>(segment);
+            terrainSegments.add(path);addTerrainSegment(path);
+        }
+        for(int i=0;i<terrainSegments.size()-1;i++){
+            List<Vector2> before=terrainSegments.get(i);
+            List<Vector2> after=terrainSegments.get(i+1);
+            terrainGaps.add(new Vector2(before.get(before.size()-1).x,after.get(0).x));
+        }
         terrainBody.setUserData("terrain");
     }
     private void addTerrainSegment(List<Vector2> points){
@@ -249,18 +262,61 @@ public final class ApexClimbGame extends ApplicationAdapter {
         terrainBody.createFixture(fd);
         chain.dispose();
     }
-    private boolean isTerrainGapAt(float x){
+    private float terrainGapHalfWidth(String name){
+        if(name.contains("broken bridge"))return 2.6f;
+        if(name.contains("crevasse"))return 1.8f;
+        return 0.95f;
+    }
+    private boolean isTerrainGapVertex(float x){
         for(int i=0;i<track.hazards.size();i++){
             String name=track.hazards.get(i).toLowerCase();
             if(!(name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge")))continue;
             float hazardX=45f+i*108f;
-            float halfWidth=name.contains("broken bridge")?3.7f:(name.contains("crevasse")?3.1f:2.5f);
-            if(Math.abs(x-hazardX)<=halfWidth)return true;
+            if(Math.abs(x-hazardX)<=terrainGapHalfWidth(name))return true;
         }
         return false;
     }
+    private boolean isTerrainGapAt(float x){
+        for(Vector2 gap:terrainGaps)if(x>=gap.x-1.7f&&x<=gap.y+1.7f)return true;
+        return false;
+    }
+    private float findSafeRescueX(float crashX){
+        float candidate=MathUtils.clamp(crashX+2.5f,1.8f,398.0f);
+        for(int attempt=0;attempt<10;attempt++){
+            boolean insideGap=false;
+            for(Vector2 gap:terrainGaps){
+                if(candidate>=gap.x-1.7f&&candidate<=gap.y+1.7f){
+                    candidate=MathUtils.clamp(gap.y+2.3f,1.8f,398.0f);
+                    insideGap=true;break;
+                }
+            }
+            if(candidate>=398f)return 398f;
+            if(insideGap)continue;
+            float ground=getTerrainHeight(candidate);
+            boolean blocked=false;
+            for(Body prop:props){
+                if(!prop.isActive())continue;
+                boolean solid=false;
+                for(Fixture fixture:prop.getFixtureList())if(!fixture.isSensor()){solid=true;break;}
+                if(!solid||"broken".equals(prop.getUserData()))continue;
+                Vector2 position=prop.getPosition();
+                if(Math.abs(position.x-candidate)<1.7f&&position.y>ground-0.7f&&position.y<ground+5.5f){
+                    blocked=true;break;
+                }
+            }
+            if(!blocked)return candidate;
+            candidate=MathUtils.clamp(candidate+2.0f,1.8f,398.0f);
+        }
+        return MathUtils.clamp(candidate,1.8f,398.0f);
+    }
 
     private void createHazard(){BodyDef d=new BodyDef();d.type=BodyDef.BodyType.DynamicBody;d.position.set(vehicle.chassis.getPosition().x-15f,vehicle.chassis.getPosition().y+2.5f);d.bullet=true;d.linearDamping=0.08f;hazardBody=world.createBody(d);CircleShape s=new CircleShape();s.setRadius(1.35f);FixtureDef f=new FixtureDef();f.shape=s;f.density=5.0f;f.friction=0.95f;f.restitution=0.15f;hazardBody.createFixture(f);s.dispose();hazardBody.setUserData("chaseHazard");props.add(hazardBody);}
+    private void createCoin(float x,float y){
+        BodyDef d=new BodyDef();d.type=BodyDef.BodyType.KinematicBody;d.position.set(x,y);
+        Body body=world.createBody(d);CircleShape circle=new CircleShape();circle.setRadius(0.12f);
+        FixtureDef fixture=new FixtureDef();fixture.shape=circle;fixture.isSensor=true;body.createFixture(fixture);circle.dispose();
+        body.setUserData("coin");coinBodies.add(body);
+    }
     private void createProps(){
         java.util.Random random=new java.util.Random(track.seed*3L);
         int propCount=MathUtils.clamp(18+Math.round(track.propDensity*110f),20,42);
@@ -284,10 +340,17 @@ public final class ApexClimbGame extends ApplicationAdapter {
         int coinCount=MathUtils.clamp(42+Math.round(track.coinDensity*100f),50,80);
         for(int i=0;i<coinCount;i++){
             float x=10f+i*(370f/(float)coinCount);float y=getTerrainHeight(x)+1.5f+((i%5)==2?0.8f:0f);
-            BodyDef d=new BodyDef();d.type=BodyDef.BodyType.KinematicBody;d.position.set(x,y);
-            Body body=world.createBody(d);CircleShape circle=new CircleShape();circle.setRadius(0.12f);
-            FixtureDef fixture=new FixtureDef();fixture.shape=circle;fixture.isSensor=true;body.createFixture(fixture);circle.dispose();
-            body.setUserData("coin");coinBodies.add(body);
+            createCoin(x,y);
+        }
+        // Reward the skill required to clear a gap with an airborne coin arc.
+        for(int h=0;h<track.hazards.size();h++){
+            String name=track.hazards.get(h).toLowerCase();
+            if(!(name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge")))continue;
+            float gapX=45f+h*108f;
+            for(int step=-1;step<=1;step++){
+                float coinX=gapX+step*1.35f;
+                createCoin(coinX,getTerrainHeight(coinX)+2.1f+(step==0?0.8f:0f));
+            }
         }
         for(int i=0;i<4;i++){
             float x=68f+i*86f,y=getTerrainHeight(x)+1.4f;
@@ -380,8 +443,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
             FixtureDef wfd=new FixtureDef();wfd.shape=circle;wfd.density=1.35f;wfd.friction=(track.friction*spec.grip*tuneGrip);wfd.restitution=0.08f;wfd.filter.groupIndex=collisionGroup;
             wheel.createFixture(wfd);circle.dispose();wheel.setUserData("wheel");
             WheelJointDef wjd=new WheelJointDef();wjd.initialize(v.chassis,wheel,new Vector2(wx,wy),new Vector2(0,1));
-            wjd.frequencyHz=Math.max(1f,spec.suspensionFrequency*upgradeSuspension*tuneStiffness);wjd.dampingRatio=spec.dampingRatio;
-            wjd.enableMotor=true;wjd.motorSpeed=0;wjd.maxMotorTorque=spec.engineTorque*upgradeEngine*3.2f;
+            wjd.frequencyHz=MathUtils.clamp(spec.suspensionFrequency*suspensionUpgradeMultiplier()*tuneStiffness,1f,12f);wjd.dampingRatio=spec.dampingRatio;
+            wjd.enableMotor=true;wjd.motorSpeed=0;wjd.maxMotorTorque=spec.engineTorque*engineUpgradeMultiplier()*3.2f;
             Joint joint=world.createJoint(wjd);v.wheels.add(wheel);v.joints.add(joint);
         }
         // Ragdoll driver: torso and helmet are distinct rigid bodies with spring-return revolute joints.
@@ -503,7 +566,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private void startRun(){
         ensureDailyChallenge();
         if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
-        screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;spawnX=1.8f;rescueUsed=false;
+        screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;spawnX=1.8f;rescueUsed=false;lastRunBonus=0;
         abilityCharge=1;abilityCooldown=0;shield=true;magnet=false;doubleCoins=false;superGrip=false;boostTimer=0;crashTimer=0;
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;dailyDistanceCheckpoint=0;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         landingTimer=0f;airImpactSpeed=0f;perfectLandings=0;landingFeedback="";
@@ -631,6 +694,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
         selectedSpec=catalog.vehicles.get(vehicleIndex);
         loadVehicleProgress();
     }
+    private float engineUpgradeMultiplier(){
+        return 1f+0.075f*MathUtils.clamp(upgradeEngine-1,0,19);
+    }
+    private float suspensionUpgradeMultiplier(){
+        return 1f+0.04f*MathUtils.clamp(upgradeSuspension-1,0,19);
+    }
     private void crash(){crash("WIPEOUT");}
     private void crash(String reason){
         if(screen!=Screen.PLAYING)return;
@@ -660,7 +729,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     /** One paid, mid-run recovery. Rebuilds the physics world at the last wreck position. */
     private void rescueRun(){
         if(!canRescue())return;
-        spawnX=MathUtils.clamp(vehicle.chassis.getPosition().x,1.8f,398.0f);
+        spawnX=findSafeRescueX(vehicle.chassis.getPosition().x);
         coins-=lastRunBonus;lastRunBonus=0;coins-=RESCUE_COST;rescueUsed=true;screen=Screen.PLAYING;
         releaseTouchControls();fuel=35f;abilityCharge=0.5f;abilityCooldown=0f;
         shield=true;magnet=false;doubleCoins=false;superGrip=false;superGripTimer=0f;
@@ -720,7 +789,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         float averageSlip=wheelSlip/Math.max(1,groundedWheels);
         // Wheel motors lose authority when the tyres spin faster than the chassis can move.
         float tractionControl=MathUtils.clamp(1f-averageSlip/Math.max(3f,vehicle.spec.topSpeed*0.42f),0.28f,1f);
-        float torque=vehicle.spec.engineTorque*upgradeEngine*3.0f*(1f+boostTimer*0.8f);
+        float enginePower=engineUpgradeMultiplier();
+        float torque=vehicle.spec.engineTorque*enginePower*3.0f*(1f+boostTimer*0.8f);
         // Box2D WheelJoint's negative motor speed drives this right-facing vehicle forward.
         for(Joint j:vehicle.joints)if(j instanceof WheelJoint){
             WheelJoint w=(WheelJoint)j;
@@ -731,7 +801,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(accelerate && forwardSpeed<vehicle.spec.topSpeed*1.30f && groundedWheels>0){
             float speedFactor=MathUtils.clamp(1f-forwardSpeed/(vehicle.spec.topSpeed*1.30f),0.12f,1f);
             float surfaceGrip=MathUtils.clamp(track.friction*vehicle.spec.grip*tuneGrip*hazardGripMultiplier*(superGrip?1.35f:1f),0.20f,1.50f);
-            float traction=vehicle.spec.engineTorque*1.55f*upgradeEngine*groundedRatio*tractionControl*speedFactor*surfaceGrip;
+            float traction=vehicle.spec.engineTorque*1.55f*enginePower*groundedRatio*tractionControl*speedFactor*surfaceGrip;
             vehicle.chassis.applyForceToCenter(forward.cpy().scl(traction),true);
         }
         // Brake force opposes the actual velocity, including downhill and reverse motion.
@@ -1019,8 +1089,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.setColor(new Color(0.70f,0.83f,0.94f,1f));
          if(isVehicleUnlocked(selectedSpec)){
              font.draw(batch,"Stiffness "+String.format("%.2f",tuneStiffness)+"   Ride "+String.format("%.2f",tuneHeight)+"   Grip "+String.format("%.2f",tuneGrip),w*0.36f,h*0.60f);
-             font.draw(batch,"LV "+upgradeSuspension+"  |  UPGRADE "+(220*upgradeSuspension),w*0.36f,h*0.455f);
-             font.draw(batch,"LV "+upgradeEngine+"  |  UPGRADE "+(250*upgradeEngine),w*0.36f,h*0.382f);
+             font.draw(batch,"LV "+upgradeSuspension+"  |  RATE x"+String.format("%.2f",suspensionUpgradeMultiplier())+"  |  UPGRADE "+(220*upgradeSuspension),w*0.36f,h*0.455f);
+             font.draw(batch,"LV "+upgradeEngine+"  |  POWER x"+String.format("%.2f",engineUpgradeMultiplier())+"  |  UPGRADE "+(250*upgradeEngine),w*0.36f,h*0.382f);
              font.draw(batch,"LV "+upgradeTires+"  |  UPGRADE "+(200*upgradeTires),w*0.36f,h*0.309f);
              font.draw(batch,"LV "+upgradeAbility+"  |  "+selectedSpec.ability+"  "+(260*upgradeAbility),w*0.36f,h*0.236f);
              font.draw(batch,"LV "+upgradeCage+"  |  UPGRADE "+(280*upgradeCage),w*0.36f,h*0.163f);
@@ -1066,8 +1136,13 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.begin();drawParallaxBackground(true);batch.end();
         renderScenery(biomeIndex);
         batch.begin();
-        Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];float halfView=camera.viewportWidth*camera.zoom*0.5f;float viewLeft=camera.position.x-halfView-2.5f;float viewRight=camera.position.x+halfView+3.5f;int start=Math.max(0,MathUtils.floor((viewLeft+24f)/1.7f));int end=Math.min(terrainPoints.size()-1,MathUtils.ceil((viewRight+24f)/1.7f));
-        for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);if(isTerrainGapAt((a.x+b.x)*0.5f))continue;float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);}
+        Texture ground=groundTexture[biomeIndex];Texture edge=edgeTexture[biomeIndex];float halfView=camera.viewportWidth*camera.zoom*0.5f;float viewLeft=camera.position.x-halfView-2.5f;float viewRight=camera.position.x+halfView+3.5f;
+        for(List<Vector2> segment:terrainSegments)for(int i=0;i<segment.size()-1;i++){
+            Vector2 a=segment.get(i),b=segment.get(i+1);if(b.x<viewLeft||a.x>viewRight)continue;
+            float dx=b.x-a.x,dy=b.y-a.y;float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;float len=(float)Math.sqrt(dx*dx+dy*dy);
+            batch.draw(ground,a.x,a.y-0.55f,0,0.55f,len,1.6f,1,1,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);
+            batch.draw(edge,a.x,a.y-0.02f,0,0.05f,len,0.26f,1,1,angle,0,0,edge.getWidth(),edge.getHeight(),false,false);
+        }
         for(Body p:props){if("broken".equals(p.getUserData())||"collectedPower".equals(p.getUserData())||"collectedFuel".equals(p.getUserData())||"collectedBoost".equals(p.getUserData())||!p.isActive())continue;if(p.getPosition().x<viewLeft||p.getPosition().x>viewRight)continue;Object kind=p.getUserData();if("glass".equals(kind)){batch.setColor(0.72f,0.94f,1f,0.82f);batch.draw(glassTexture,p.getPosition().x-0.34f,p.getPosition().y-0.62f,0.68f,1.24f);}else if("boulder".equals(kind)||"chaseHazard".equals(kind)){batch.setColor(Color.WHITE);batch.draw(boulderTexture,p.getPosition().x-0.72f,p.getPosition().y-0.72f,1.44f,1.44f);}else if("boost".equals(kind)){batch.setColor(0.3f,0.8f,1f,0.8f);batch.draw(boostGlow,p.getPosition().x-0.8f,p.getPosition().y-0.24f,1.6f,0.48f);}else if(kind instanceof String&&((String)kind).startsWith("hazard:")){renderTrackHazard(batch,p,((String)kind).substring(7));}else if("fuel".equals(kind)){batch.setColor(0.24f,1f,0.48f,0.92f);batch.draw(boostGlow,p.getPosition().x-0.40f,p.getPosition().y-0.40f,0.80f,0.80f);batch.draw(crateTexture,p.getPosition().x-0.22f,p.getPosition().y-0.30f,0.44f,0.60f);}else if(kind instanceof String && ((String)kind).startsWith("power_")){batch.setColor(Color.WHITE);batch.draw(coinGlow,p.getPosition().x-0.42f,p.getPosition().y-0.42f,0.84f,0.84f);batch.draw(coinTexture,p.getPosition().x-0.20f,p.getPosition().y-0.20f,0.40f,0.40f);}else{batch.setColor(Color.WHITE);batch.draw(crateTexture,p.getPosition().x-0.52f,p.getPosition().y-0.52f,1.04f,1.04f);}}
         for(Body coin:coinBodies)if(coin.isActive()&&coin.getPosition().x>viewLeft&&coin.getPosition().x<viewRight){batch.setColor(Color.WHITE);batch.draw(coinGlow,coin.getPosition().x-0.44f,coin.getPosition().y-0.44f,0.88f,0.88f);batch.draw(coinTexture,coin.getPosition().x-0.18f,coin.getPosition().y-0.18f,0.36f,0.36f);}
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
@@ -1083,7 +1158,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
         batch.end();batch.setShader(null);
         shapes.setProjectionMatrix(camera.combined);shapes.begin(ShapeRenderer.ShapeType.Line);
          shapes.setColor(new Color(0.7f,0.82f,0.95f,0.8f));
-         for(int i=start;i<end;i++){Vector2 a=terrainPoints.get(i),b=terrainPoints.get(i+1);if(!isTerrainGapAt((a.x+b.x)*0.5f))shapes.line(a.x,a.y,b.x,b.y);}
+         for(List<Vector2> segment:terrainSegments)for(int i=0;i<segment.size()-1;i++){
+             Vector2 a=segment.get(i),b=segment.get(i+1);if(b.x>=viewLeft&&a.x<=viewRight)shapes.line(a.x,a.y,b.x,b.y);
+         }
          if(camera.position.x+camera.viewportWidth*camera.zoom*0.65f>388f){
              float finishY=getTerrainHeight(400f);
              shapes.setColor(new Color(0.10f,0.88f,1f,0.92f));
@@ -1164,10 +1241,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
             target.setColor(0.36f,0.82f,1f,0.92f);
             target.draw(glassTexture,x-0.43f,y-0.55f,0.86f,1.10f);
             target.setColor(Color.WHITE);target.draw(boostGlow,x-0.62f,y-0.18f,1.24f,0.36f);
-        }else if(name.contains("pit")||name.contains("gap")||name.contains("crevasse")){
-            target.setColor(0.035f,0.045f,0.085f,0.96f);target.draw(smoke,x-1.55f,y-0.30f,3.10f,0.62f);
+        }else if(name.contains("pit")||name.contains("gap")||name.contains("crevasse")||name.contains("broken bridge")){
+            float gapWidth=name.contains("broken bridge")?7.2f:(name.contains("crevasse")?5.6f:4.0f);
+            target.setColor(0.035f,0.045f,0.085f,0.96f);target.draw(smoke,x-gapWidth*0.5f,y-0.30f,gapWidth,0.62f);
             target.setColor(name.contains("ice")?new Color(0.30f,0.82f,1f,0.9f):new Color(1f,0.45f,0.18f,0.85f));
-            target.draw(spark,x-1.10f,y-0.05f,2.20f,0.18f);
+            target.draw(spark,x-gapWidth*0.36f,y-0.05f,gapWidth*0.72f,0.18f);
         }else if(name.contains("vent")||name.contains("geyser")||name.contains("lava")||name.contains("fire")||name.contains("spore")||name.contains("steam")){
             target.setColor(1f,0.28f,0.06f,0.78f);target.draw(boostGlow,x-0.78f,y-0.38f,1.56f,1.05f);
             target.setColor(0.72f,0.76f,0.82f,0.64f);target.draw(smoke,x-0.50f,y+0.12f,1.00f,1.20f);
