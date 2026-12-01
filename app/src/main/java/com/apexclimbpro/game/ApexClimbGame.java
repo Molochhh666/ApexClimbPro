@@ -679,13 +679,20 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.getData().setScale(0.9f*s); font.setColor(Color.WHITE);
         font.draw(batch,"TUNING",w*0.085f,h*0.60f); font.draw(batch,"SUSPENSION",w*0.085f,h*0.455f); font.draw(batch,"ENGINE",w*0.085f,h*0.382f); font.draw(batch,"TIRES",w*0.085f,h*0.309f); font.draw(batch,"SPECIAL",w*0.085f,h*0.236f); font.draw(batch,"ROLL CAGE",w*0.085f,h*0.163f);
         font.setColor(new Color(0.70f,0.83f,0.94f,1f));
-        font.draw(batch,"Stiffness "+String.format("%.2f",tuneStiffness)+"   Ride "+String.format("%.2f",tuneHeight)+"   Grip "+String.format("%.2f",tuneGrip),w*0.36f,h*0.60f);
-        font.draw(batch,"LV "+upgradeSuspension+"  |  UPGRADE "+(220*upgradeSuspension),w*0.36f,h*0.455f);
-        font.draw(batch,"LV "+upgradeEngine+"  |  UPGRADE "+(250*upgradeEngine),w*0.36f,h*0.382f);
-        font.draw(batch,"LV "+upgradeTires+"  |  UPGRADE "+(200*upgradeTires),w*0.36f,h*0.309f);
-        font.draw(batch,"LV "+upgradeAbility+"  |  "+selectedSpec.ability+"  "+(260*upgradeAbility),w*0.36f,h*0.236f);
-        font.draw(batch,"LV "+upgradeCage+"  |  UPGRADE "+(280*upgradeCage),w*0.36f,h*0.163f);
-        font.getData().setScale(0.96f*s); font.setColor(new Color(0.45f,0.84f,1f,1f)); font.draw(batch,"COINS  "+coins,w*0.74f,h*0.79f);
+         if(isVehicleUnlocked(selectedSpec)){
+             font.draw(batch,"Stiffness "+String.format("%.2f",tuneStiffness)+"   Ride "+String.format("%.2f",tuneHeight)+"   Grip "+String.format("%.2f",tuneGrip),w*0.36f,h*0.60f);
+             font.draw(batch,"LV "+upgradeSuspension+"  |  UPGRADE "+(220*upgradeSuspension),w*0.36f,h*0.455f);
+             font.draw(batch,"LV "+upgradeEngine+"  |  UPGRADE "+(250*upgradeEngine),w*0.36f,h*0.382f);
+             font.draw(batch,"LV "+upgradeTires+"  |  UPGRADE "+(200*upgradeTires),w*0.36f,h*0.309f);
+             font.draw(batch,"LV "+upgradeAbility+"  |  "+selectedSpec.ability+"  "+(260*upgradeAbility),w*0.36f,h*0.236f);
+             font.draw(batch,"LV "+upgradeCage+"  |  UPGRADE "+(280*upgradeCage),w*0.36f,h*0.163f);
+         }else{
+             font.setColor(new Color(1f,0.76f,0.38f,1f));
+             font.draw(batch,"THIS VEHICLE IS LOCKED",w*0.36f,h*0.455f);
+             font.draw(batch,"Tap the BUY bar above to unlock it",w*0.36f,h*0.382f);
+             font.draw(batch,"Ability: "+selectedSpec.ability,w*0.36f,h*0.309f);
+         }
+         font.getData().setScale(0.96f*s); font.setColor(new Color(0.45f,0.84f,1f,1f)); font.draw(batch,"COINS  "+coins,w*0.74f,h*0.79f);
         font.getData().setScale(0.8f*s); font.setColor(Color.WHITE); font.draw(batch," PREVIOUS",w*0.075f,h*0.095f); font.draw(batch,"NEXT ",w*0.79f,h*0.095f); font.draw(batch,"TAP BOTTOM-CENTER TO RETURN",w*0.38f,h*0.095f);
         renderVehiclePreview(batch,w*0.76f,h*0.585f,w*0.30f,h*0.12f);
         font.getData().setScale(0.72f*s);font.setColor(new Color(0.68f,0.82f,0.92f,1f));
