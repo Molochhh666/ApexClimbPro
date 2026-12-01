@@ -135,7 +135,7 @@ def validate_apk(apk_path: Path) -> None:
             fail(f"APK is missing packaged entry: {relative}")
 
     native_names = ("libgdx.so", "libgdx-box2d.so")
-    for abi in ("arm64-v8a", "armeabi-v7a"):
+    for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
         for native in native_names:
             if f"lib/{abi}/{native}" not in names:
                 fail(f"APK is missing {abi} native library: {native}")

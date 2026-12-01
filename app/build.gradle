@@ -14,8 +14,10 @@ dependencies {
 
     natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-x86_64"
     natives "com.badlogicgames.gdx:gdx-box2d-platform:${gdxVersion}:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-box2d-platform:${gdxVersion}:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-box2d-platform:${gdxVersion}:natives-x86_64"
 }
 
 android {
@@ -28,7 +30,7 @@ android {
         targetSdk 34
         versionCode 1
         versionName '1.0.0'
-        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64' }
     }
 
     compileOptions {
@@ -58,6 +60,8 @@ tasks.register('copyAndroidNatives') {
                 outputDir = file("src/main/jniLibs/arm64-v8a")
             } else if (jar.name.endsWith("natives-armeabi-v7a.jar")) {
                 outputDir = file("src/main/jniLibs/armeabi-v7a")
+            } else if (jar.name.endsWith("natives-x86_64.jar")) {
+                outputDir = file("src/main/jniLibs/x86_64")
             }
 
             if (outputDir != null) {
