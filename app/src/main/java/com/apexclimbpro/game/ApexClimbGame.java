@@ -28,6 +28,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.IdentityHashMap;
 
 public final class ApexClimbGame extends ApplicationAdapter {
     private static final float PPM=32f, STEP=1f/60f;
@@ -36,6 +38,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private Texture[] backgrounds=new Texture[6]; private int loadedBackgroundBiome=-1; private Texture[] groundTexture, edgeTexture; private Texture tire, spring, helmet, driverSuit, glow, coinGlow, boostGlow, smoke, spark, crateTexture, glassTexture, boulderTexture, coinTexture, exhaustTexture;
     private final List<Texture> vehicleTextures=new ArrayList<>(); private final List<Body> props=new ArrayList<>(); private final List<Body> coinBodies=new ArrayList<>(); private final List<Vector2> terrainPoints=new ArrayList<>();
     private final List<Vector3> ghostFrames=new ArrayList<>(); private final List<Vector3> previousGhost=new ArrayList<>(); private final List<Body> pendingDeactivate=new ArrayList<>(); private final Deque<Vector2> replayFrames=new ArrayDeque<>();
+    private final Map<Body,Integer> wheelGroundContacts=new IdentityHashMap<>();
     private ContentCatalog catalog; private VehicleSpec selectedSpec; private ContentCatalog.TrackSpec track; private Vehicle vehicle, rival;
     private AudioEngine audio; private WeatherSystem weather; private Preferences prefs;
     private ConeLight headlight; private PointLight underglow, brakeLight; private Body hazardBody;
@@ -97,10 +100,22 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void buildWorld(){
-        loadBiomeBackground((track.id-1)/7);if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();} props.clear(); coinBodies.clear(); pendingDeactivate.clear(); hazardBody=null;
+        loadBiomeBackground((track.id-1)/7);if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();} props.clear(); coinBodies.clear(); pendingDeactivate.clear(); wheelGroundContacts.clear(); hazardBody=null;
         world=new World(new Vector2(0,track.gravity),true);world.setContactListener(new ContactListener(){
-            @Override public void beginContact(Contact c){Object a=c.getFixtureA().getBody().getUserData(),b=c.getFixtureB().getBody().getUserData();if("coin".equals(a)||"coin".equals(b)){Body coin="coin".equals(a)?c.getFixtureA().getBody():c.getFixtureB().getBody();if(!"collectedCoin".equals(coin.getUserData())){coin.setUserData("collectedCoin");pendingDeactivate.add(coin);coins+=doubleCoins?20:10;audio.play("coin_chime");}}if("boost".equals(a)||"boost".equals(b)){boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");}if(a instanceof String && ((String)a).startsWith("power_") || b instanceof String && ((String)b).startsWith("power_")){Body power=((String.valueOf(a)).startsWith("power_")?c.getFixtureA().getBody():c.getFixtureB().getBody());String type=String.valueOf(power.getUserData());if(!"collectedPower".equals(type)){if(type.equals("power_magnet"))magnet=true;if(type.equals("power_shield"))shield=true;if(type.equals("power_double"))doubleCoins=true;if(type.equals("power_grip"))superGrip=true;power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");}}}
-            @Override public void endContact(Contact c){} @Override public void preSolve(Contact c,Manifold old){}
+            @Override public void beginContact(Contact c){
+                Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
+                Object a=bodyA.getUserData(),b=bodyB.getUserData();
+                if(!c.getFixtureA().isSensor()&&!c.getFixtureB().isSensor()){
+                    if("wheel".equals(a))addWheelGroundContact(bodyA);
+                    if("wheel".equals(b))addWheelGroundContact(bodyB);
+                }
+                if("coin".equals(a)||"coin".equals(b)){Body coin="coin".equals(a)?c.getFixtureA().getBody():c.getFixtureB().getBody();if(!"collectedCoin".equals(coin.getUserData())){coin.setUserData("collectedCoin");pendingDeactivate.add(coin);coins+=doubleCoins?20:10;audio.play("coin_chime");}}if("boost".equals(a)||"boost".equals(b)){boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");}if(a instanceof String && ((String)a).startsWith("power_") || b instanceof String && ((String)b).startsWith("power_")){Body power=((String.valueOf(a)).startsWith("power_")?c.getFixtureA().getBody():c.getFixtureB().getBody());String type=String.valueOf(power.getUserData());if(!"collectedPower".equals(type)){if(type.equals("power_magnet"))magnet=true;if(type.equals("power_shield"))shield=true;if(type.equals("power_double"))doubleCoins=true;if(type.equals("power_grip"))superGrip=true;power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");}}}
+            @Override public void endContact(Contact c){
+                Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
+                if("wheel".equals(bodyA.getUserData()))removeWheelGroundContact(bodyA);
+                if("wheel".equals(bodyB.getUserData()))removeWheelGroundContact(bodyB);
+            }
+            @Override public void preSolve(Contact c,Manifold old){}
             @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f/upgradeCage&&!shield){crash();}else if(head&&total>4.4f/upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
         });
         createTerrain(); createProps();
@@ -258,20 +273,16 @@ public final class ApexClimbGame extends ApplicationAdapter {
         if(vehicle.chassis.getPosition().y<-7f||vehicle.chassis.getPosition().x>400f){if(mode==Mode.ENDLESS){trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);buildWorld();}else crash();}
         audio.update(speed,vehicle.spec.topSpeed);if(shake>0)shake=Math.max(0,shake-realDt);
     }
+    private void addWheelGroundContact(Body wheel){
+        wheelGroundContacts.put(wheel,wheelGroundContacts.getOrDefault(wheel,0)+1);
+    }
+    private void removeWheelGroundContact(Body wheel){
+        int count=wheelGroundContacts.getOrDefault(wheel,0);
+        if(count<=1)wheelGroundContacts.remove(wheel);else wheelGroundContacts.put(wheel,count-1);
+    }
     private boolean isVehicleGrounded(){
         if(vehicle==null)return false;
-        for(Body wheel:vehicle.wheels){
-            for(ContactEdge edge=wheel.getContactList();edge!=null;edge=edge.next){
-                Contact contact=edge.contact;
-                if(!contact.isTouching())continue;
-                Body other=contact.getFixtureA().getBody()==wheel?contact.getFixtureB().getBody():contact.getFixtureA().getBody();
-                if(other==vehicle.chassis||other==vehicle.torso||other==vehicle.head)continue;
-                Object kind=other.getUserData();
-                if("coin".equals(kind)||"boost".equals(kind))continue;
-                if(kind instanceof String&&((String)kind).startsWith("power_"))continue;
-                return true;
-            }
-        }
+        for(Body wheel:vehicle.wheels)if(wheelGroundContacts.getOrDefault(wheel,0)>0)return true;
         return false;
     }
 
