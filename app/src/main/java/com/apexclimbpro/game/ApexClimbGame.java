@@ -111,9 +111,11 @@ public final class ApexClimbGame extends ApplicationAdapter {
                 }
                 if("coin".equals(a)||"coin".equals(b)){Body coin="coin".equals(a)?c.getFixtureA().getBody():c.getFixtureB().getBody();if(!"collectedCoin".equals(coin.getUserData())){coin.setUserData("collectedCoin");pendingDeactivate.add(coin);coins+=doubleCoins?20:10;audio.play("coin_chime");}}if("boost".equals(a)||"boost".equals(b)){boostTimer=1.2f;vehicle.chassis.applyLinearImpulse(new Vector2(7f,4f),vehicle.chassis.getWorldCenter(),true);audio.play("boost_launch");}if(a instanceof String && ((String)a).startsWith("power_") || b instanceof String && ((String)b).startsWith("power_")){Body power=((String.valueOf(a)).startsWith("power_")?c.getFixtureA().getBody():c.getFixtureB().getBody());String type=String.valueOf(power.getUserData());if(!"collectedPower".equals(type)){if(type.equals("power_magnet"))magnet=true;if(type.equals("power_shield"))shield=true;if(type.equals("power_double"))doubleCoins=true;if(type.equals("power_grip"))superGrip=true;power.setUserData("collectedPower");pendingDeactivate.add(power);audio.play("coin_chime");}}}
             @Override public void endContact(Contact c){
-                Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
-                if("wheel".equals(bodyA.getUserData()))removeWheelGroundContact(bodyA);
-                if("wheel".equals(bodyB.getUserData()))removeWheelGroundContact(bodyB);
+                if(!c.getFixtureA().isSensor()&&!c.getFixtureB().isSensor()){
+                    Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
+                    if("wheel".equals(bodyA.getUserData()))removeWheelGroundContact(bodyA);
+                    if("wheel".equals(bodyB.getUserData()))removeWheelGroundContact(bodyB);
+                }
             }
             @Override public void preSolve(Contact c,Manifold old){}
             @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f/upgradeCage&&!shield){crash();}else if(head&&total>4.4f/upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
