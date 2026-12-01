@@ -39,7 +39,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private final List<Texture> vehicleTextures=new ArrayList<>(); private final List<Body> props=new ArrayList<>(); private final List<Body> coinBodies=new ArrayList<>(); private final List<Body> fuelBodies=new ArrayList<>(); private final List<Vector2> terrainPoints=new ArrayList<>();
     private final List<Vector3> ghostFrames=new ArrayList<>(); private final List<Vector3> previousGhost=new ArrayList<>(); private final List<Body> pendingDeactivate=new ArrayList<>(); private final Deque<Vector2> replayFrames=new ArrayDeque<>();
     private final Map<Body,Integer> wheelGroundContacts=new IdentityHashMap<>();
-    private ContentCatalog catalog; private VehicleSpec selectedSpec; private ContentCatalog.TrackSpec track; private Vehicle vehicle, rival;
+    private ContentCatalog catalog; private VehicleSpec selectedSpec, ghostSpec; private ContentCatalog.TrackSpec track; private Vehicle vehicle, rival;
     private AudioEngine audio; private WeatherSystem weather; private Preferences prefs;
     private ConeLight headlight; private PointLight underglow, brakeLight; private Body hazardBody;
     private enum Screen { MENU, PLAYING, GARAGE, PAUSED, CRASHED } private Screen screen=Screen.MENU;
@@ -414,10 +414,16 @@ public final class ApexClimbGame extends ApplicationAdapter {
         fuel=100f;runCoins=0;trackSegments=0;lastX=1.8f;crashReason="WIPEOUT";lastRunDistance=0;lastRunCoins=0;lastRunStunt=0;
         physicsAccumulator=0f;bulletTime=1f;previousAngle=0f;angleAccum=0f;
         previousGhost.clear();
+        ghostSpec=selectedSpec;
         if(mode==Mode.GHOST){
             String savedGhost=prefs.getString("ghost_frames_"+track.id,"");
-            if(!savedGhost.isEmpty())loadGhostFrames(savedGhost);
-            else if(!ghostFrames.isEmpty())previousGhost.addAll(ghostFrames);
+            if(!savedGhost.isEmpty()){
+                loadGhostFrames(savedGhost);
+                if(!previousGhost.isEmpty()){
+                    int savedVehicle=MathUtils.clamp(prefs.getInteger("ghost_vehicle_"+track.id,selectedSpec.id),1,catalog.vehicles.size());
+                    ghostSpec=catalog.vehicles.get(savedVehicle-1);
+                }
+            }else if(!ghostFrames.isEmpty())previousGhost.addAll(ghostFrames);
         }
         ghostFrames.clear();replayFrames.clear();timeSinceGhost=0f;
         releaseTouchControls();buildWorld();
@@ -443,6 +449,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
         prefs.putString("ghost_frames_"+track.id,encoded.toString());
         prefs.putFloat("ghost_time_"+track.id,runTime);
+        prefs.putInteger("ghost_vehicle_"+track.id,selectedSpec.id);
         prefs.flush();
     }
     private float getRunDistance(){
@@ -787,7 +794,9 @@ public final class ApexClimbGame extends ApplicationAdapter {
         renderVehicle(batch,vehicle);if(rival!=null)renderVehicle(batch,rival);
         if(mode==Mode.GHOST&&!previousGhost.isEmpty()){
             int ghostIndex=Math.min(previousGhost.size()-1,(int)(runTime*12.5f));
-            renderGhost(batch,previousGhost.get(ghostIndex),vehicle.spec,vehicle.skin);
+            VehicleSpec replaySpec=ghostSpec==null?vehicle.spec:ghostSpec;
+            Texture replaySkin=vehicleTextures.get(Math.min(5,Math.max(0,(replaySpec.id-1)/5)));
+            renderGhost(batch,previousGhost.get(ghostIndex),replaySpec,replaySkin);
         }
         batch.setColor(Color.WHITE);
         weather.render(batch,new Vector2(camera.position.x,camera.position.y));if(replayMode){batch.setColor(0.2f,0.8f,1f,0.30f);for(Vector2 rp:replayFrames)batch.draw(glow,rp.x-0.12f,rp.y-0.12f,0.24f,0.24f);batch.setColor(Color.WHITE);}
