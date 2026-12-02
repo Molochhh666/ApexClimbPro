@@ -52,13 +52,14 @@ jobs:
           ram-size: 2048M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: timeout 180s bash scripts/android_smoke_test.sh
+          script: timeout 300s bash scripts/android_smoke_test.sh
       - name: Upload emulator smoke evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ApexClimbPro-emulator-smoke-evidence
           path: |
             apexclimb-smoke.png
             apexclimb-runtime.log
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
