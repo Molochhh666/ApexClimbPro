@@ -58,6 +58,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private float gravityFlipTimer=0f,superGripTimer=0f,driftTimer=0f;
     private String crashReason="WIPEOUT";
     private String runtimeFailure="";
+    private String runtimeStage="idle";
+    private boolean safeRenderMode=false;
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
     private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
@@ -146,11 +148,17 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void buildWorld(){
+        runtimeStage="load background";
         loadBiomeBackground((track.id-1)/7);
-        audio.create(selectedSpec.vehicleClass,track.biome);
-        if(world!=null){if(rayHandler!=null)rayHandler.dispose();world.dispose();}
+        runtimeStage="audio setup";
+        try{audio.create(selectedSpec.vehicleClass,track.biome);}
+        catch(RuntimeException error){Gdx.app.error("ApexClimbPro","Audio disabled during world setup",error);}
+        runtimeStage="dispose previous world";
+        if(world!=null){if(rayHandler!=null){try{rayHandler.dispose();}catch(RuntimeException ignored){}rayHandler=null;}world.dispose();}
         props.clear();coinBodies.clear();fuelBodies.clear();pendingDeactivate.clear();wheelGroundContacts.clear();hazardBody=null;
-         gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;superGrip=false;
+        headlight=null;underglow=null;brakeLight=null;
+        gravityFlipTimer=0f;superGripTimer=0f;driftTimer=0f;superGrip=false;
+        runtimeStage="create physics world";
         world=new World(new Vector2(0,track.gravity),true);world.setContactListener(new ContactListener(){
             @Override public void beginContact(Contact c){
                 Body bodyA=c.getFixtureA().getBody(),bodyB=c.getFixtureB().getBody();
@@ -202,14 +210,30 @@ public final class ApexClimbGame extends ApplicationAdapter {
             @Override public void preSolve(Contact c,Manifold old){}
             @Override public void postSolve(Contact c,ContactImpulse impulse){float total=0;for(float n:impulse.getNormalImpulses())total+=n;Object ua=c.getFixtureA().getBody().getUserData(),ub=c.getFixtureB().getBody().getUserData();if(total>8f){if("crate".equals(ua)||"glass".equals(ua)){c.getFixtureA().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureA().getBody());audio.play("crate_smash");}if("crate".equals(ub)||"glass".equals(ub)){c.getFixtureB().getBody().setUserData("broken");pendingDeactivate.add(c.getFixtureB().getBody());audio.play("crate_smash");}}if(vehicle!=null && screen==Screen.PLAYING){boolean head=c.getFixtureA().getBody()==vehicle.head||c.getFixtureB().getBody()==vehicle.head;if(head&&total>3.4f*upgradeCage&&!shield){crash("DRIVER DOWN");}else if(head&&total>4.4f*upgradeCage&&shield){shield=false;audio.play("suspension_thud");}}}
         });
-        createTerrain(); createProps();
-        vehicle=createVehicle(selectedSpec,spawnX,getTerrainHeight(spawnX)+2.2f); if(mode==Mode.HAZARD)createHazard();
-        if(mode==Mode.RIVAL)rival=createVehicle(catalog.vehicles.get(5),spawnX-3.6f,getTerrainHeight(spawnX-3.6f)+2.6f);else rival=null;
-        rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.17f,0.19f,0.25f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
-        headlight=new ConeLight(rayHandler,96,new Color(0.72f,0.88f,1f,0.76f),22f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,0f,28f);headlight.setSoft(true);headlight.setSoftnessLength(2.2f);
-        underglow=new PointLight(rayHandler,48,new Color(0.08f,0.72f,1f,0.72f),4f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y-0.4f);underglow.setSoft(true);
-        brakeLight=new PointLight(rayHandler,24,new Color(1f,0.12f,0.08f,0.5f),2.5f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y);brakeLight.setSoft(true);
-        weather.setWeather(track.weather); camera.position.set(0,4,0);camera.update();
+        runtimeStage="create terrain";
+        createTerrain();
+        runtimeStage="create track props";
+        try{createProps();}
+        catch(RuntimeException error){Gdx.app.error("ApexClimbPro","Some track props were skipped; continuing without the remaining props",error);}
+        runtimeStage="create player vehicle";
+        vehicle=createVehicle(selectedSpec,spawnX,getTerrainHeight(spawnX)+2.2f);
+        if(mode==Mode.HAZARD){runtimeStage="create hazard";createHazard();}
+        if(mode==Mode.RIVAL){runtimeStage="create AI rival";rival=createVehicle(catalog.vehicles.get(5),spawnX-3.6f,getTerrainHeight(spawnX-3.6f)+2.6f);}else rival=null;
+        runtimeStage="create lighting";
+        try{
+            rayHandler=new RayHandler(world);rayHandler.setAmbientLight(0.17f,0.19f,0.25f,1f);rayHandler.setBlur(true);rayHandler.setShadows(true);
+            headlight=new ConeLight(rayHandler,96,new Color(0.72f,0.88f,1f,0.76f),22f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y,0f,28f);headlight.setSoft(true);headlight.setSoftnessLength(2.2f);
+            underglow=new PointLight(rayHandler,48,new Color(0.08f,0.72f,1f,0.72f),4f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y-0.4f);underglow.setSoft(true);
+            brakeLight=new PointLight(rayHandler,24,new Color(1f,0.12f,0.08f,0.5f),2.5f,vehicle.chassis.getPosition().x,vehicle.chassis.getPosition().y);brakeLight.setSoft(true);
+        }catch(RuntimeException error){
+            Gdx.app.error("ApexClimbPro","Lighting disabled; gameplay will continue without dynamic lights",error);
+            try{if(rayHandler!=null)rayHandler.dispose();}catch(RuntimeException ignored){}
+            rayHandler=null;headlight=null;underglow=null;brakeLight=null;
+        }
+        runtimeStage="configure weather";
+        try{weather.setWeather(track.weather);}catch(RuntimeException error){Gdx.app.error("ApexClimbPro","Weather effects skipped",error);}
+        camera.position.set(0,4,0);camera.update();
+        runtimeStage="world ready";
     }
 
     private void createTerrain(){
@@ -530,17 +554,58 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     private void recordRuntimeFailure(String stage,RuntimeException error){
-        runtimeFailure=stage+" error: "+error.getClass().getSimpleName();
+        runtimeFailure=stage+" @ "+runtimeStage+": "+error.getClass().getSimpleName();
         if(error.getMessage()!=null&&!error.getMessage().isEmpty())runtimeFailure+=" - "+error.getMessage();
-        if(runtimeFailure.length()>150)runtimeFailure=runtimeFailure.substring(0,150);
+        if(runtimeFailure.length()>220)runtimeFailure=runtimeFailure.substring(0,220);
         Gdx.app.error("ApexClimbPro",runtimeFailure,error);
         releaseTouchControls();
         screen=Screen.MENU;
+        runtimeStage="diagnostic";
         // A failed frame may have left a renderer open. Close either renderer defensively
         // so the diagnostic menu can be drawn on the next frame.
         try{if(batch!=null)batch.end();}catch(RuntimeException ignored){}
         try{if(shapes!=null)shapes.end();}catch(RuntimeException ignored){}
         try{Gdx.gl.glDisable(GL20.GL_BLEND);}catch(RuntimeException ignored){}
+    }
+
+    private void recordSafeRenderFallback(RuntimeException error){
+        runtimeFailure="Compatibility rendering active ("+runtimeStage+"): "+error.getClass().getSimpleName();
+        if(error.getMessage()!=null&&!error.getMessage().isEmpty())runtimeFailure+=" - "+error.getMessage();
+        if(runtimeFailure.length()>180)runtimeFailure=runtimeFailure.substring(0,180);
+        Gdx.app.error("ApexClimbPro",runtimeFailure,error);
+        safeRenderMode=true;
+        releaseTouchControls();
+        runtimeStage="safe renderer";
+        try{if(batch!=null)batch.end();}catch(RuntimeException ignored){}
+        try{if(shapes!=null)shapes.end();}catch(RuntimeException ignored){}
+        try{Gdx.gl.glDisable(GL20.GL_BLEND);}catch(RuntimeException ignored){}
+    }
+
+    private void renderRuntimeFailure(){
+        float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
+        Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h);
+        shapes.setProjectionMatrix(ui);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.02f,0.025f,0.04f,0.96f);
+        shapes.rect(w*0.035f,h*0.035f,w*0.93f,h*0.20f);
+        shapes.setColor(0.85f,0.20f,0.12f,1f);
+        shapes.rect(w*0.035f,h*0.225f,w*0.93f,Math.max(3f,h*0.005f));
+        shapes.end();
+        batch.setShader(null);
+        batch.setProjectionMatrix(ui);
+        batch.begin();
+        font.getData().setScale(Math.max(0.9f,h/720f));
+        font.setColor(new Color(1f,0.55f,0.42f,1f));
+        font.draw(batch,"RUN START ERROR - SEND THIS SCREENSHOT",w*0.06f,h*0.195f);
+        font.getData().setScale(Math.max(0.72f,h/900f));
+        font.setColor(Color.WHITE);
+        String message=runtimeFailure;
+        int split=Math.min(100,message.length());
+        font.draw(batch,message.substring(0,split),w*0.06f,h*0.145f);
+        if(split<message.length())font.draw(batch,message.substring(split),w*0.06f,h*0.105f);
+        font.setColor(new Color(0.65f,0.82f,0.94f,1f));
+        font.draw(batch,"Tap START RUN again after sharing the error",w*0.06f,h*0.065f);
+        batch.end();
     }
 
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
@@ -606,6 +671,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         return spec!=null&&(spec.unlockedByDefault||prefs.getBoolean("vehicle_unlocked_"+spec.id,false));
     }
     private void startRun(){
+        runtimeFailure="";safeRenderMode=false;runtimeStage="start run";
         ensureDailyChallenge();
         if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;spawnX=1.8f;rescueUsed=false;lastRunBonus=0;
@@ -783,20 +849,77 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     @Override public void render(){
-        try{renderFrame();}
+        try{runtimeStage="frame setup";renderFrame();}
         catch(RuntimeException error){
-            recordRuntimeFailure("render",error);
+            if(screen==Screen.PLAYING&&!safeRenderMode&&
+                (runtimeStage.equals("advanced world renderer")||runtimeStage.equals("dynamic lighting")||runtimeStage.equals("game HUD"))){
+                recordSafeRenderFallback(error);
+            }else{
+                recordRuntimeFailure("render",error);
+            }
         }
+    }
+
+    /**
+     * Low-overhead fallback used when an optional shader, scenery, light or advanced HUD
+     * fails on a device. It keeps Box2D simulation and touch controls running.
+     */
+    private void renderSafeGameplay(){
+        final float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight(),s=Math.max(0.85f,h/720f);
+        batch.setShader(null);
+        batch.setProjectionMatrix(camera.combined);
+        batch.begin();
+        drawParallaxBackground(true);
+        Texture ground=groundTexture[Math.min(9,Math.max(0,track.id-1)/7)];
+        for(List<Vector2> segment:terrainSegments){
+            for(int i=0;i<segment.size()-1;i++){
+                Vector2 a=segment.get(i),b=segment.get(i+1);
+                float dx=b.x-a.x,dy=b.y-a.y;
+                float angle=MathUtils.atan2(dy,dx)*MathUtils.radiansToDegrees;
+                float len=(float)Math.sqrt(dx*dx+dy*dy);
+                batch.draw(ground,a.x,a.y-0.55f,0f,0.55f,len,1.6f,1f,1f,angle,0,0,ground.getWidth(),ground.getHeight(),false,false);
+            }
+        }
+        if(vehicle!=null){
+            Texture body=vehicleTextures.get(Math.min(5,Math.max(0,(vehicle.spec.id-1)/5)));
+            float bodyWidth=vehicle.spec.bodyWidth,bodyHeight=vehicle.spec.bodyHeight;
+            Vector2 p=vehicle.chassis.getPosition();
+            batch.draw(body,p.x-bodyWidth*0.5f,p.y-bodyHeight*0.5f,bodyWidth*0.5f,bodyHeight*0.5f,
+                bodyWidth,bodyHeight,1f,1f,vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);
+            for(Body wheel:vehicle.wheels){
+                Vector2 wp=wheel.getPosition();float r=vehicle.spec.wheelRadius;
+                batch.draw(tire,wp.x-r,wp.y-r,r*2f,r*2f);
+            }
+        }
+        batch.end();
+        Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h);
+        batch.setProjectionMatrix(ui);batch.begin();
+        font.getData().setScale(1.0f*s);font.setColor(Color.WHITE);
+        font.draw(batch,vehicle.spec.name+"  |  "+Math.round(vehicle.chassis.getLinearVelocity().len()*7.2f)+" KM/H",w*0.04f,h*0.94f);
+        font.getData().setScale(0.78f*s);font.setColor(new Color(0.55f,0.82f,0.96f,1f));
+        font.draw(batch,"DIST "+(int)getRunDistance()+" m     COINS "+coins+"     FUEL "+(int)fuel+"%",w*0.04f,h*0.89f);
+        font.setColor(Color.WHITE);
+        font.draw(batch,"BRAKE",w*0.095f,58f*s);
+        font.draw(batch,"ABILITY",w*0.455f,58f*s);
+        font.draw(batch,"THROTTLE",w*0.82f,58f*s);
+        font.draw(batch,"PAUSE",w*0.87f,h*0.94f);
+        if(!runtimeFailure.isEmpty()){
+            font.setColor(new Color(1f,0.72f,0.36f,1f));
+            font.draw(batch,"SAFE GRAPHICS MODE",w*0.04f,h*0.84f);
+        }
+        batch.end();
     }
     private void renderFrame(){
         float frameDt=MathUtils.clamp(Gdx.graphics.getDeltaTime(),0f,0.10f);
         elapsed+=frameDt;
-        if(audio!=null)audio.setEnabled(screen==Screen.PLAYING);
+        runtimeStage="audio state";
+        if(audio!=null){try{audio.setEnabled(screen==Screen.PLAYING);}catch(RuntimeException error){Gdx.app.error("ApexClimbPro","Audio state update skipped",error);}}
         if(screen==Screen.PLAYING){
             physicsAccumulator+=frameDt*Math.max(0.05f,bulletTime);
             int steps=0;
             while(physicsAccumulator>=STEP&&steps<5&&screen==Screen.PLAYING){
                 float scale=Math.max(0.05f,bulletTime);
+                runtimeStage="physics update";
                 updateGame(STEP,STEP/scale);
                 physicsAccumulator-=STEP;
                 steps++;
@@ -804,11 +927,24 @@ public final class ApexClimbGame extends ApplicationAdapter {
             if(steps==5)physicsAccumulator=Math.min(physicsAccumulator,STEP);
         }else if(screen==Screen.CRASHED){crashTimer+=frameDt;}
         Gdx.gl.glClearColor(0.025f,0.045f,0.085f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        if(screen==Screen.MENU||screen==Screen.GARAGE){renderBackdrop();renderMenu();return;}
+        if(screen==Screen.MENU||screen==Screen.GARAGE){
+            runtimeStage="menu rendering";renderBackdrop();renderMenu();
+            if(!runtimeFailure.isEmpty())renderRuntimeFailure();
+            runtimeStage="idle";return;
+        }
+        runtimeStage="camera update";
         updateCamera(frameDt);camera.update();batch.setProjectionMatrix(camera.combined);
-        renderWorld();renderLighting(frameDt);renderHud();if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
+        if(safeRenderMode){
+            runtimeStage="safe gameplay renderer";renderSafeGameplay();
+        }else{
+            runtimeStage="advanced world renderer";renderWorld();
+            runtimeStage="dynamic lighting";renderLighting(frameDt);
+            runtimeStage="game HUD";renderHud();
+            if(weather.getFlash()>0){Gdx.gl.glEnable(GL20.GL_BLEND);shapes.setProjectionMatrix(new Matrix4().setToOrtho2D(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight()));shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(1f,1f,1f,weather.getFlash()*2.4f);shapes.rect(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());shapes.end();Gdx.gl.glDisable(GL20.GL_BLEND);}
+        }
         if(screen==Screen.PAUSED)renderOverlay("PAUSED","Tap to resume    |    Left: menu    |    Right: restart");
-        if(screen==Screen.CRASHED)renderOverlay(crashReason,"Tap left for menu    |    Tap right to retry");
+        if(screen==Screen.CRASHED)renderOverlay(crashReason,"Tap left for menu    |    Right: retry / center: rescue");
+        runtimeStage="idle";
     }
 
     private void updateGame(float dt,float realDt){
@@ -1113,8 +1249,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.getData().setScale(0.78f*s);font.setColor(new Color(1f,0.78f,0.38f,1f));font.draw(batch,dailyChallengeStatus(),w*0.075f,h*0.165f);
         font.getData().setScale(0.78f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
         if(!runtimeFailure.isEmpty()){
-            font.getData().setScale(0.66f*s);font.setColor(new Color(1f,0.48f,0.38f,1f));
-            font.draw(batch,"DIAGNOSTIC: "+runtimeFailure,w*0.075f,h*0.075f);
+            font.getData().setScale(0.60f*s);font.setColor(new Color(1f,0.48f,0.38f,1f));
+            font.draw(batch,"DIAGNOSTIC DETAILS SHOWN BELOW",w*0.075f,h*0.075f);
         }
         renderVehiclePreview(batch,w*0.80f,h*0.77f,w*0.27f,h*0.15f);
         batch.end(); if(screen==Screen.GARAGE)renderGarage();
