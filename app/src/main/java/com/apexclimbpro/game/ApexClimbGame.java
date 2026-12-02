@@ -60,6 +60,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private String runtimeFailure="";
     private String runtimeStage="idle";
     private boolean safeRenderMode=false;
+    private boolean safePhysicsMode=false;
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
     private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
@@ -581,6 +582,42 @@ public final class ApexClimbGame extends ApplicationAdapter {
         try{Gdx.gl.glDisable(GL20.GL_BLEND);}catch(RuntimeException ignored){}
     }
 
+    private void recordSafePhysicsFallback(RuntimeException error){
+        runtimeFailure="Compatibility physics active ("+runtimeStage+"): "+error.getClass().getSimpleName();
+        if(error.getMessage()!=null&&!error.getMessage().isEmpty())runtimeFailure+=" - "+error.getMessage();
+        if(runtimeFailure.length()>180)runtimeFailure=runtimeFailure.substring(0,180);
+        Gdx.app.error("ApexClimbPro",runtimeFailure,error);
+        safePhysicsMode=true;
+        safeRenderMode=true;
+        // Drop optional contact effects in fallback mode; Box2D core simulation and controls remain.
+        world.setContactListener(new ContactListener(){
+            @Override public void beginContact(Contact c){}
+            @Override public void endContact(Contact c){}
+            @Override public void preSolve(Contact c,Manifold old){}
+            @Override public void postSolve(Contact c,ContactImpulse impulse){}
+        });
+        runtimeStage="safe physics";
+    }
+
+    private void updateSafePhysics(float dt){
+        if(world==null||vehicle==null||vehicle.chassis==null)throw new IllegalStateException("Vehicle physics is unavailable");
+        float direction=accelerate?1f:0f;
+        for(Joint joint:vehicle.joints)if(joint instanceof WheelJoint){
+            WheelJoint wheel=(WheelJoint)joint;
+            wheel.setMotorSpeed(direction>0f?-vehicle.spec.topSpeed/Math.max(0.1f,vehicle.spec.wheelRadius):0f);
+            wheel.setMaxMotorTorque(vehicle.spec.engineTorque*2.0f*engineUpgradeMultiplier());
+        }
+        if(brake){
+            Vector2 velocity=vehicle.chassis.getLinearVelocity();
+            vehicle.chassis.applyForceToCenter(new Vector2(-velocity.x*vehicle.chassis.getMass()*2.5f,0f),true);
+        }
+        world.step(dt,8,3);
+        Vector2 p=vehicle.chassis.getPosition();
+        if(p.y<-7f)crash("VEHICLE LOST");
+        else if(p.x>400f)crash("STAGE COMPLETE");
+        runTime+=dt;
+    }
+
     private void renderRuntimeFailure(){
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         Matrix4 ui=new Matrix4().setToOrtho2D(0,0,w,h);
@@ -671,7 +708,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
         return spec!=null&&(spec.unlockedByDefault||prefs.getBoolean("vehicle_unlocked_"+spec.id,false));
     }
     private void startRun(){
-        runtimeFailure="";safeRenderMode=false;runtimeStage="start run";
+        runtimeFailure="";safeRenderMode=false;safePhysicsMode=false;runtimeStage="start run";
         ensureDailyChallenge();
         if(!isVehicleUnlocked(selectedSpec)){screen=Screen.GARAGE;return;}
         screen=Screen.PLAYING;runTime=0;stuntScore=0;flips=0;lastFlipCount=0;airTime=0;combo=1;comboTimer=0;spawnX=1.8f;rescueUsed=false;lastRunBonus=0;
@@ -920,7 +957,14 @@ public final class ApexClimbGame extends ApplicationAdapter {
             while(physicsAccumulator>=STEP&&steps<5&&screen==Screen.PLAYING){
                 float scale=Math.max(0.05f,bulletTime);
                 runtimeStage="physics update";
-                updateGame(STEP,STEP/scale);
+                try{
+                    if(safePhysicsMode)updateSafePhysics(STEP);
+                    else updateGame(STEP,STEP/scale);
+                }catch(RuntimeException error){
+                    if(safePhysicsMode)throw error;
+                    recordSafePhysicsFallback(error);
+                    updateSafePhysics(STEP);
+                }
                 physicsAccumulator-=STEP;
                 steps++;
             }
