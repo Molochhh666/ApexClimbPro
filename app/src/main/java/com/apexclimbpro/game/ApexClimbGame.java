@@ -922,7 +922,8 @@ public final class ApexClimbGame extends ApplicationAdapter {
             float bodyWidth=vehicle.spec.bodyWidth,bodyHeight=vehicle.spec.bodyHeight;
             Vector2 p=vehicle.chassis.getPosition();
             batch.draw(body,p.x-bodyWidth*0.5f,p.y-bodyHeight*0.5f,bodyWidth*0.5f,bodyHeight*0.5f,
-                bodyWidth,bodyHeight,1f,1f,vehicle.chassis.getAngle()*MathUtils.radiansToDegrees);
+                bodyWidth,bodyHeight,1f,1f,vehicle.chassis.getAngle()*MathUtils.radiansToDegrees,
+                0,0,body.getWidth(),body.getHeight(),false,false);
             for(Body wheel:vehicle.wheels){
                 Vector2 wp=wheel.getPosition();float r=vehicle.spec.wheelRadius;
                 batch.draw(tire,wp.x-r,wp.y-r,r*2f,r*2f);
