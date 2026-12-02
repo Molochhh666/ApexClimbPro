@@ -50,7 +50,7 @@ sleep 1
 # Select AI Rival mode, then start the run.
 adb shell input tap "$((WIDTH / 2))" "$((HEIGHT * 30 / 100))"
 sleep 1
-adb shell input tap "$((WIDTH / 5))" "$((HEIGHT / 50))"
+adb shell input tap "$((WIDTH / 5))" "$((HEIGHT * 50 / 100))"
 sleep 2
 
 # If the start hit zone was missed (or a locked vehicle redirected to the garage),
