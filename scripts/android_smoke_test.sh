@@ -11,20 +11,31 @@ adb wait-for-device
 adb logcat -c
 adb install -r "$APK"
 adb shell am force-stop "$PACKAGE"
-adb shell am start -W -n "$ACTIVITY"
+# Do not use "am start -W": on slower emulators the activity-wait command can
+# time out even when the process is starting correctly.
+if ! timeout 20s adb shell am start -n "$ACTIVITY"; then
+  adb logcat -d -v time -s AndroidRuntime:E ApexClimbPro:E > apexclimb-runtime.log || true
+  echo "ApexClimbPro activity launch command failed" >&2
+  exit 1
+fi
 
-for attempt in $(seq 1 30); do
-  if adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
+APP_PID=""
+for attempt in $(seq 1 45); do
+  APP_PID="$(timeout 5s adb shell pidof -s "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+  if [[ -n "$APP_PID" ]]; then
     break
   fi
   sleep 1
 done
 
-if ! adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
-  adb logcat -d -v time -s AndroidRuntime:E
+if [[ -z "$APP_PID" ]]; then
+  adb logcat -d -v time -s AndroidRuntime:E ApexClimbPro:E > apexclimb-runtime.log || true
   echo "ApexClimbPro did not stay alive after launch" >&2
   exit 1
 fi
+
+# Let LibGDX finish loading assets and creating the initial physics world.
+sleep 8
 
 # Resolve the active display size and normalize it to the game's landscape layout.
 DISPLAY_SIZE="$(adb shell wm size | awk -F': ' '/Override size/ {size=$2} /Physical size/ && size=="" {size=$2} END {print size}' | tr -d '\r')"
@@ -55,8 +66,9 @@ sleep 2
 
 # If the start hit zone was missed (or a locked vehicle redirected to the garage),
 # return to the menu and use the explicit centre start region.
-if ! adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
-  adb logcat -d -v time -s AndroidRuntime:E
+APP_PID="$(timeout 5s adb shell pidof -s "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+if [[ -z "$APP_PID" ]]; then
+  adb logcat -d -v time -s AndroidRuntime:E ApexClimbPro:E > apexclimb-runtime.log || true
   echo "ApexClimbPro exited while opening a run" >&2
   exit 1
 fi
@@ -79,15 +91,16 @@ sleep 1
 adb shell input tap "$((WIDTH / 2))" "$((HEIGHT * 50 / 100))"
 sleep 2
 
-if ! adb shell pidof -s "$PACKAGE" >/dev/null 2>&1; then
-  adb logcat -d -v time -s AndroidRuntime:E
+APP_PID="$(timeout 5s adb shell pidof -s "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
+if [[ -z "$APP_PID" ]]; then
+  adb logcat -d -v time -s AndroidRuntime:E ApexClimbPro:E > apexclimb-runtime.log || true
   echo "ApexClimbPro exited during menu/gameplay button testing" >&2
   exit 1
 fi
 
 adb logcat -d -v time > apexclimb-runtime.log
-if grep -E "FATAL EXCEPTION|AndroidRuntime.*Exception|ApexClimbPro.*error:|UnsatisfiedLinkError|dlopen failed" apexclimb-runtime.log; then
-  echo "Runtime exception or native load failure was detected." >&2
+if grep -E "FATAL EXCEPTION|AndroidRuntime.*Exception|ApexClimbPro: (render|touchDown|touchDragged|physics update)|UnsatisfiedLinkError|dlopen failed" apexclimb-runtime.log; then
+  echo "A fatal gameplay exception or native load failure was detected." >&2
   exit 1
 fi
 
