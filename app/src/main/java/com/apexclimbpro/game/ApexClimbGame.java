@@ -57,6 +57,7 @@ public final class ApexClimbGame extends ApplicationAdapter {
     private String landingFeedback="";
     private float gravityFlipTimer=0f,superGripTimer=0f,driftTimer=0f;
     private String crashReason="WIPEOUT";
+    private String runtimeFailure="";
     private float tuneStiffness=1f,tuneHeight=0f,tuneGrip=1f,abilityCharge=1f,abilityCooldown=0f,runTime=0f,dayCycle=0f,shake=0f,bulletTime=1f,airTime=0f,lastX=0f,stuntScore=0f,comboTimer=0f,combo=1f,boostTimer=0f,crashTimer=0f,elapsed=0f,physicsAccumulator=0f;
     private boolean accelerate=false,brake=false,abilityPressed=false,replayMode=false,shield=true,magnet=false,doubleCoins=false,superGrip=false;
     private int throttlePointer=-1,brakePointer=-1,abilityPointer=-1;
@@ -89,21 +90,35 @@ public final class ApexClimbGame extends ApplicationAdapter {
         weather=new WeatherSystem(spark,smoke); weather.setWeather(track.weather);
         Gdx.input.setInputProcessor(new InputAdapter(){
             @Override public boolean touchDown(int x,int y,int pointer,int button){
-                if(screen==Screen.PLAYING){
-                    float nx=x/(float)Gdx.graphics.getWidth();
-                    float ny=1f-y/(float)Gdx.graphics.getHeight();
-                    if(ny>0.78f && nx>0.82f){pauseRun();return true;}
-                    if(ny>0.78f && nx<0.15f){replayMode=!replayMode;return true;}
-                    setTouchControl(pointer,x,y);
-                } else {
-                    handleTouch(x,y);
-                }
+                try{
+                    if(screen==Screen.PLAYING){
+                        float nx=x/(float)Gdx.graphics.getWidth();
+                        float ny=1f-y/(float)Gdx.graphics.getHeight();
+                        if(ny>0.78f && nx>0.82f){pauseRun();return true;}
+                        if(ny>0.78f && nx<0.15f){replayMode=!replayMode;return true;}
+                        setTouchControl(pointer,x,y);
+                    }else{
+                        handleTouch(x,y);
+                    }
+                }catch(RuntimeException error){recordRuntimeFailure("touchDown",error);}
                 return true;
             }
-            @Override public boolean touchDragged(int x,int y,int pointer){setTouchControl(pointer,x,y);return true;}
-            @Override public boolean touchUp(int x,int y,int pointer,int button){releaseTouchControl(pointer);return true;}
-            @Override public boolean keyDown(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)pauseRun();else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;return true;}
-            @Override public boolean keyUp(int key){if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;return true;}
+            @Override public boolean touchDragged(int x,int y,int pointer){
+                try{setTouchControl(pointer,x,y);}catch(RuntimeException error){recordRuntimeFailure("touchDragged",error);}
+                return true;
+            }
+            @Override public boolean touchUp(int x,int y,int pointer,int button){
+                try{releaseTouchControl(pointer);}catch(RuntimeException error){recordRuntimeFailure("touchUp",error);}
+                return true;
+            }
+            @Override public boolean keyDown(int key){
+                try{if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=true;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=true;if(key==Input.Keys.SPACE)abilityPressed=true;if(key==Input.Keys.ESCAPE){if(screen==Screen.PLAYING)pauseRun();else if(screen==Screen.PAUSED)screen=Screen.PLAYING;}if(key==Input.Keys.R)replayMode=!replayMode;}
+                catch(RuntimeException error){recordRuntimeFailure("keyDown",error);}return true;
+            }
+            @Override public boolean keyUp(int key){
+                try{if(key==Input.Keys.RIGHT||key==Input.Keys.D)accelerate=false;if(key==Input.Keys.LEFT||key==Input.Keys.A)brake=false;if(key==Input.Keys.SPACE)abilityPressed=false;}
+                catch(RuntimeException error){recordRuntimeFailure("keyUp",error);}return true;
+            }
         });
         buildWorld();
     }
@@ -514,6 +529,20 @@ public final class ApexClimbGame extends ApplicationAdapter {
         }
     }
 
+    private void recordRuntimeFailure(String stage,RuntimeException error){
+        runtimeFailure=stage+" error: "+error.getClass().getSimpleName();
+        if(error.getMessage()!=null&&!error.getMessage().isEmpty())runtimeFailure+=" - "+error.getMessage();
+        if(runtimeFailure.length()>150)runtimeFailure=runtimeFailure.substring(0,150);
+        Gdx.app.error("ApexClimbPro",runtimeFailure,error);
+        releaseTouchControls();
+        screen=Screen.MENU;
+        // A failed frame may have left a renderer open. Close either renderer defensively
+        // so the diagnostic menu can be drawn on the next frame.
+        try{if(batch!=null)batch.end();}catch(RuntimeException ignored){}
+        try{if(shapes!=null)shapes.end();}catch(RuntimeException ignored){}
+        try{Gdx.gl.glDisable(GL20.GL_BLEND);}catch(RuntimeException ignored){}
+    }
+
     private void handleTouch(int x,int y){float nx=x/(float)Gdx.graphics.getWidth(),ny=(Gdx.graphics.getHeight()-y)/(float)Gdx.graphics.getHeight();
         if(screen==Screen.MENU){if(ny>0.66f){int m=Math.min(4,(int)(nx*5));selectMode(Mode.values()[m]);}else if(ny>0.34f){startRun();}else{if(nx<0.34f){screen=Screen.GARAGE;}else{trackIndex=(trackIndex+1)%catalog.tracks.size();track=catalog.tracks.get(trackIndex);loadBiomeBackground((track.id-1)/7);saveProgress();}}}
         else if(screen==Screen.GARAGE){
@@ -754,6 +783,12 @@ public final class ApexClimbGame extends ApplicationAdapter {
     }
 
     @Override public void render(){
+        try{renderFrame();}
+        catch(RuntimeException error){
+            recordRuntimeFailure("render",error);
+        }
+    }
+    private void renderFrame(){
         float frameDt=MathUtils.clamp(Gdx.graphics.getDeltaTime(),0f,0.10f);
         elapsed+=frameDt;
         if(audio!=null)audio.setEnabled(screen==Screen.PLAYING);
@@ -1077,6 +1112,10 @@ public final class ApexClimbGame extends ApplicationAdapter {
         font.getData().setScale(0.96f*s); font.setColor(Color.WHITE); font.draw(batch,"Select and tune your ride",w*0.085f,h*0.275f); font.draw(batch,"Current: "+track.name,w*0.55f,h*0.275f);
         font.getData().setScale(0.78f*s);font.setColor(new Color(1f,0.78f,0.38f,1f));font.draw(batch,dailyChallengeStatus(),w*0.075f,h*0.165f);
         font.getData().setScale(0.78f*s); font.setColor(new Color(0.60f,0.72f,0.83f,1f)); font.draw(batch,"Tap a mode above   |   Start in the center   |   Garage / track below",w*0.075f,h*0.115f);
+        if(!runtimeFailure.isEmpty()){
+            font.getData().setScale(0.66f*s);font.setColor(new Color(1f,0.48f,0.38f,1f));
+            font.draw(batch,"DIAGNOSTIC: "+runtimeFailure,w*0.075f,h*0.075f);
+        }
         renderVehiclePreview(batch,w*0.80f,h*0.77f,w*0.27f,h*0.15f);
         batch.end(); if(screen==Screen.GARAGE)renderGarage();
     }
